@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ShareMarketKing"
-include(":app")
+include(":app", ":core:game")
