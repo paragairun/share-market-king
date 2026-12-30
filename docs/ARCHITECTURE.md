@@ -1,0 +1,38 @@
+# Architecture
+
+## Core boundary
+
+The game rules engine is the sole authority for game state transitions. Android UI, AI decision-making, Pass & Play and online transport must call the same engine. None may implement a second version of a rule.
+
+## Intended modules
+
+- `app`: Android lifecycle, navigation, Compose screens, platform integrations.
+- `core/game`: pure Kotlin domain model, commands, validation, deterministic state transitions, settlement and rule tests.
+- `core/storage`: save/resume persistence and versioned serialization.
+- `core/network`: online room protocol, authoritative action submission and reconnect handling.
+- `core/ai`: strategy selection that submits ordinary game commands to the shared engine.
+
+Modules may be introduced incrementally. The rules engine remains independent of Android APIs.
+
+## State transition model
+
+1. A player or system actor proposes a typed game command.
+2. The rules engine validates the command against the current state and phase.
+3. A valid command produces one authoritative state transition and an event record.
+4. Invalid commands leave state and transaction allowances unchanged.
+5. Commands carry stable identifiers so retries after reconnect cannot execute a transaction twice.
+
+## Privacy and multiplayer
+
+Private information cards and private player records must be partitioned by player. The room host must not gain access to another player's private cards through host privileges or shared state payloads.
+
+## Persistence
+
+Save/resume must include cash, holdings, market prices, insolvency, decks and cards, period and round, active player, remaining transactions, roles, histories, pending effects and game configuration.
+
+## Quality gates
+
+- Unit-test the pure rules engine.
+- Cover every company, card family, player-count range and insolvency/recovery path.
+- Test duplicate command delivery and reconnect behaviour.
+- Keep UI tests separate from domain-rule tests.
