@@ -51,7 +51,8 @@ data class GameState(
         Company.entries.associateWith(CompanyMarketState::initial),
     val bargainPeriod: Int = 1,
     val round: Int = 1,
-    val activePlayerIndex: Int = 0,
+    val startingPlayerIndex: Int = 0,
+    val activePlayerIndex: Int = startingPlayerIndex,
     val transactionsRemainingByPlayer: Map<PlayerId, Int> =
         players.associate { it.id to 1 },
     val phase: GamePhase = GamePhase.SETUP,
@@ -66,6 +67,7 @@ data class GameState(
             "Game length must be between 3 and 15 Bargain Periods."
         }
         require(round in 1..3)
+        require(startingPlayerIndex in players.indices)
         require(activePlayerIndex in players.indices)
     }
 }
