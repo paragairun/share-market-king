@@ -10,8 +10,8 @@ data class CompanyMarketState(
 ) {
     init {
         require(price >= 0) { "A company price cannot be negative." }
-        require(!isInsolvent || price == 0 || price > 0) {
-            "Insolvency is represented explicitly; price is always non-negative."
+        require(!isInsolvent || price == 0) {
+            "An insolvent company must have a market price of ₹0."
         }
     }
 
