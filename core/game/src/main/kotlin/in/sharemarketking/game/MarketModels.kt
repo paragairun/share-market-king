@@ -186,6 +186,7 @@ data class GameState(
     val shareSuspendedCompanies: Set<Company> = emptySet(),
     /** Prevents the period's currency cards from being applied more than once. */
     val currencyCardsResolved: Boolean = false,
+    val currencyCardNetPercentage: Int? = null,
     /** Persistent threshold-crossing order; entries disappear immediately below a threshold. */
     val shareRoleThresholds: Map<Company, Map<PlayerId, ShareRoleThresholds>> = emptyMap(),
     val settlementCardReview: SettlementCardReview? = null,
