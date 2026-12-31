@@ -14,6 +14,9 @@ object GameEngine {
     }
 
     fun apply(state: GameState, command: GameCommand): CommandResult {
+        if (command is GameCommand.PlayShareSuspended) {
+            return playShareSuspended(state, command.company)
+        }
         if (state.phase != GamePhase.BARGAINING) {
             return CommandResult.Rejected(RejectionReason.GAME_NOT_BARGAINING)
         }
@@ -123,6 +126,8 @@ object GameEngine {
                     TransactionType.LOAN_STOCK_MATURED, null, 0, 0, Company.LOAN_STOCK_MATURED_CREDIT)
             }
 
+            is GameCommand.PlayShareSuspended -> return rejected(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS)
+
             is GameCommand.RedeemDebenture -> {
                 if (player.cardsOf(SpecialCardType.DEBENTURE) <= 0) {
                     return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
@@ -150,6 +155,67 @@ object GameEngine {
 
         val updated = state.copy(transactionHistory = state.transactionHistory + record)
         return CommandResult.Accepted(advanceAfterTransaction(updated, changedPlayers))
+    }
+
+    private fun playShareSuspended(state: GameState, company: Company): CommandResult {
+        if (state.phase != GamePhase.SETTLEMENT) {
+            return rejected(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS)
+        }
+        val player = state.players[state.activePlayerIndex]
+        if (player.cardsOf(SpecialCardType.SHARE_SUSPENDED) <= 0) {
+            return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
+        }
+        if (company in state.shareSuspendedCompanies) {
+            return rejected(RejectionReason.COMPANY_ALREADY_SUSPENDED)
+        }
+        val current = state.market[company] ?: return rejected(RejectionReason.COMPANY_INSOLVENT)
+        val nextPeriod = state.bargainPeriod + 1
+        if (nextPeriod > state.configuredBargainPeriods) {
+            return rejected(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS)
+        }
+        val restoredFromInsolvency = current.isInsolvent
+        val frozenPrice = if (restoredFromInsolvency) company.openingPrice else current.price
+        val market = state.market + (company to current.copy(
+            price = frozenPrice,
+            isInsolvent = false,
+            latestMovement = if (restoredFromInsolvency) frozenPrice - current.price else 0,
+            suspendedForPeriod = nextPeriod
+        ))
+        val players = state.players.toMutableList()
+        players[state.activePlayerIndex] = player.copy(
+            specialCards = consumeCard(player, SpecialCardType.SHARE_SUSPENDED)
+        )
+        return CommandResult.Accepted(state.copy(
+            players = players,
+            market = market,
+            shareSuspendedCompanies = state.shareSuspendedCompanies + company
+        ))
+    }
+
+    /**
+     * Starts the next Bargain Period after settlement. A suspended company's
+     * price remains tradable at its frozen/restored price for that whole period.
+     */
+    fun beginNextBargainPeriod(state: GameState): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "The previous period must be settled first." }
+        require(state.bargainPeriod < state.configuredBargainPeriods) { "The configured game is complete." }
+        val nextPeriod = state.bargainPeriod + 1
+        val nextStartingPlayer = (state.startingPlayerIndex + 1) % state.players.size
+        val market = state.market.mapValues { (_, marketState) ->
+            if (marketState.suspendedForPeriod == nextPeriod) marketState
+            else marketState.copy(suspendedForPeriod = null)
+        }
+        return state.copy(
+            bargainPeriod = nextPeriod,
+            round = 1,
+            startingPlayerIndex = nextStartingPlayer,
+            activePlayerIndex = nextStartingPlayer,
+            transactionsRemainingByPlayer = state.players.associate { it.id to 1 },
+            phase = GamePhase.BARGAINING,
+            pendingRightsIssue = null,
+            shareSuspendedCompanies = emptySet(),
+            market = market
+        )
     }
 
     private fun resolveRightsIssue(state: GameState, player: PlayerState, quantity: Int?): CommandResult {
