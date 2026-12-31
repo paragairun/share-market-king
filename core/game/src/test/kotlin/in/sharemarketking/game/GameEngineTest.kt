@@ -358,6 +358,15 @@ class GameEngineTest {
         kotlin.test.assertFailsWith<IllegalArgumentException> {
             GameEngine.recordMarketHistory(reviewAndResolveCurrency(settlement))
         }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            GameEngine.beginNextBargainPeriod(
+                settlement,
+                GameEngine.sharePriceCardsAvailableForNextPeriod(settlement).reversed()
+            )
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            GameEngine.completeSpecialSettlementEffects(reviewAndApplyPriceMovements(settlement))
+        }
         val currencyResolved = reviewAndResolveCurrency(settlement)
         val effectsCompleted = GameEngine.completeSpecialSettlementEffects(currencyResolved)
         val recorded = GameEngine.recordMarketHistory(effectsCompleted)
