@@ -160,13 +160,10 @@ data class MarketHistoryEntry(
     val companies: Map<Company, CompanyMarketHistory>,
     /** Net percentage printed on the revealed currency cards. */
     val currencyCardNetPercentage: Int,
-    /** Public post-settlement cash balances, keyed by player. */
-    val playerCashAfterSettlement: Map<PlayerId, Int>
 ) {
     init {
         require(bargainPeriod > 0)
         require(companies.keys == Company.entries.toSet())
-        require(playerCashAfterSettlement.values.all { it >= 0 })
     }
 }
 
@@ -216,7 +213,6 @@ data class GameState(
         require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })
         require(marketHistory.map { it.bargainPeriod } == marketHistory.map { it.bargainPeriod }.sorted())
         require(marketHistory.map { it.bargainPeriod }.distinct().size == marketHistory.size)
-        require(marketHistory.all { entry -> entry.playerCashAfterSettlement.keys == players.map { it.id }.toSet() })
         require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
             "Every transaction must belong to a player in this game."
         }
