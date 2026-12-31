@@ -154,7 +154,8 @@ private fun ShareMarketKingApp() {
                                     game = prepared
                                     message = null
                                     if (prepared.phase == GamePhase.BARGAINING &&
-                                        prepared.activePlayerIndex != current.activePlayerIndex) screen = "handover"
+                                        (prepared.activePlayerIndex != current.activePlayerIndex ||
+                                            prepared.round != current.round)) screen = "handover"
                                 }
                                 is CommandResult.Rejected -> message = "Action not accepted: ${result.reason}"
                             }
