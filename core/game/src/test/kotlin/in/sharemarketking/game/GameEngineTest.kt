@@ -368,4 +368,45 @@ class GameEngineTest {
         assertEquals(true, crashed.market.getValue(Company.RELIANCE).isInsolvent)
     }
 
+
+    @Test
+    fun `market history records public prices movements suspension and post currency cash`() {
+        val settlement = game().copy(
+            phase = GamePhase.SETTLEMENT,
+            currencyCardsResolved = true,
+            players = listOf(PlayerState(PlayerId("p1"), cash = 550), PlayerState(PlayerId("p2"), cash = 450)),
+            market = Company.entries.associateWith { company ->
+                when (company) {
+                    Company.IDEA -> CompanyMarketState(15, latestMovement = 5, suspendedForPeriod = 2)
+                    Company.KOTAK_BANK -> CompanyMarketState(0, isInsolvent = true, latestMovement = -25)
+                    else -> CompanyMarketState.initial(company)
+                }
+            }
+        )
+        val recorded = GameEngine.recordMarketHistory(
+            settlement,
+            listOf(CurrencyCard.POSITIVE_TEN, CurrencyCard.NEGATIVE_TEN, CurrencyCard.POSITIVE_TEN)
+        )
+        val entry = recorded.marketHistory.single()
+        assertEquals(1, entry.bargainPeriod)
+        assertEquals(15, entry.companies.getValue(Company.IDEA).price)
+        assertEquals(5, entry.companies.getValue(Company.IDEA).movement)
+        assertEquals(true, entry.companies.getValue(Company.IDEA).suspendedForNextPeriod)
+        assertEquals(true, entry.companies.getValue(Company.KOTAK_BANK).isInsolvent)
+        assertEquals(10, entry.currencyCardNetPercentage)
+        assertEquals(mapOf(PlayerId("p1") to 550, PlayerId("p2") to 450), entry.playerCashAfterSettlement)
+    }
+
+    @Test
+    fun `market history requires currency resolution and prevents duplicate period records`() {
+        val settlement = game().copy(phase = GamePhase.SETTLEMENT)
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            GameEngine.recordMarketHistory(settlement, emptyList())
+        }
+        val resolved = settlement.copy(currencyCardsResolved = true)
+        val recorded = GameEngine.recordMarketHistory(resolved, emptyList())
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            GameEngine.recordMarketHistory(recorded, emptyList())
+        }
+    }
 }
