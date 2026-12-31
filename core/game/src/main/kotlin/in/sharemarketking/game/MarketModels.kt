@@ -146,6 +146,30 @@ data class TransactionRecord(
     }
 }
 
+/** Public end-of-period company state recorded for every player. */
+data class CompanyMarketHistory(
+    val price: Int,
+    val movement: Int,
+    val isInsolvent: Boolean,
+    val suspendedForNextPeriod: Boolean
+)
+
+/** Shared, immutable settlement record; contains no private information-card data. */
+data class MarketHistoryEntry(
+    val bargainPeriod: Int,
+    val companies: Map<Company, CompanyMarketHistory>,
+    /** Net percentage printed on the revealed currency cards. */
+    val currencyCardNetPercentage: Int,
+    /** Public post-settlement cash balances, keyed by player. */
+    val playerCashAfterSettlement: Map<PlayerId, Int>
+) {
+    init {
+        require(bargainPeriod > 0)
+        require(companies.keys == Company.entries.toSet())
+        require(playerCashAfterSettlement.values.all { it >= 0 })
+    }
+}
+
 /** Immutable authoritative snapshot for all game modes. */
 data class GameState(
     val players: List<PlayerState>,
@@ -167,7 +191,8 @@ data class GameState(
     val currencyCardsResolved: Boolean = false,
     /** Persistent threshold-crossing order; entries disappear immediately below a threshold. */
     val shareRoleThresholds: Map<Company, Map<PlayerId, ShareRoleThresholds>> = emptyMap(),
-    val settlementCardReview: SettlementCardReview? = null
+    val settlementCardReview: SettlementCardReview? = null,
+    val marketHistory: List<MarketHistoryEntry> = emptyList()
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
@@ -189,6 +214,9 @@ data class GameState(
         }
         require(pendingRightsIssue == null || players.any { it.id == pendingRightsIssue.cardholderId })
         require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })
+        require(marketHistory.map { it.bargainPeriod } == marketHistory.map { it.bargainPeriod }.sorted())
+        require(marketHistory.map { it.bargainPeriod }.distinct().size == marketHistory.size)
+        require(marketHistory.all { entry -> entry.playerCashAfterSettlement.keys == players.map { it.id }.toSet() })
         require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
             "Every transaction must belong to a player in this game."
         }
