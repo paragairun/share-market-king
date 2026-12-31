@@ -10,7 +10,7 @@ sealed interface GameCommand {
 
     data class RedeemDebenture(val company: Company) : GameCommand
     /** Played after all three rounds; does not consume a trading transaction. */
-    data class PlayShareSuspended(val company: Company) : GameCommand
+    data class PlayShareSuspended(val playerId: PlayerId, val company: Company) : GameCommand
     data object Pass : GameCommand
 }
 
