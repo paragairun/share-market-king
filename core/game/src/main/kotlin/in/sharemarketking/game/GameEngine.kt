@@ -346,6 +346,34 @@ object GameEngine {
     }
 
     /**
+     * Records the public market outcome after price movements and currency
+     * cards have both been resolved. The entry is shared and idempotency is
+     * enforced by allowing exactly one record per Bargain Period.
+     */
+    fun recordMarketHistory(state: GameState, currencyCards: List<CurrencyCard>): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "Market history is recorded during settlement." }
+        require(state.currencyCardsResolved) { "Resolve currency cards before recording settlement history." }
+        require(state.marketHistory.none { it.bargainPeriod == state.bargainPeriod }) {
+            "Market history for this Bargain Period has already been recorded."
+        }
+        val entry = MarketHistoryEntry(
+            bargainPeriod = state.bargainPeriod,
+            companies = Company.entries.associateWith { company ->
+                val marketState = state.market.getValue(company)
+                CompanyMarketHistory(
+                    price = marketState.price,
+                    movement = marketState.latestMovement ?: 0,
+                    isInsolvent = marketState.isInsolvent,
+                    suspendedForNextPeriod = marketState.suspendedForPeriod == state.bargainPeriod + 1
+                )
+            },
+            currencyCardNetPercentage = currencyCards.sumOf { it.percentage },
+            playerCashAfterSettlement = state.players.associate { it.id to it.cash }
+        )
+        return state.copy(marketHistory = state.marketHistory + entry)
+    }
+
+    /**
      * Starts the next Bargain Period after settlement. A suspended company's
      * price remains tradable at its frozen/restored price for that whole period.
      */
