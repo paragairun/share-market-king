@@ -214,6 +214,44 @@ class GameEngineTest {
         assertEquals(listOf(PlayerId("p3")), state.pendingRightsIssue?.eligiblePlayerIds)
     }
 
+
+    @Test
+    fun `rights issue excludes holders with fewer than two shares`() {
+        val initial = GameState(
+            players = listOf(
+                PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
+                    specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
+                PlayerState(PlayerId("p2"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 1 else 0 }),
+                PlayerState(PlayerId("p3"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 2 else 0 })
+            )
+        ).let(GameEngine::startGame)
+        val played = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
+        ).state
+        assertEquals(listOf(PlayerId("p3")), played.pendingRightsIssue?.eligiblePlayerIds)
+    }
+
+    @Test
+    fun `Rights Issue cannot buy shares in an insolvent company`() {
+        val initial = GameState(
+            players = listOf(
+                PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
+                    specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
+                PlayerState(PlayerId("p2"))
+            ),
+            market = Company.entries.associateWith {
+                if (it == Company.IDEA) CompanyMarketState(0, isInsolvent = true)
+                else CompanyMarketState.initial(it)
+            }
+        ).let(GameEngine::startGame)
+        val rejected = assertIs<CommandResult.Rejected>(
+            GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
+        )
+        assertEquals(RejectionReason.COMPANY_INSOLVENT, rejected.reason)
+        assertEquals(1, initial.transactionsRemainingByPlayer[PlayerId("p1")])
+        assertEquals(1, initial.players[0].cardsOf(SpecialCardType.RIGHTS_ISSUE))
+    }
+
     @Test
     fun `rights issue offer must be resolved before regular transaction`() {
         val initial = GameState(
