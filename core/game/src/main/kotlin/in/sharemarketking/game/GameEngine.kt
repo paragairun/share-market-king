@@ -226,6 +226,28 @@ object GameEngine {
     }
 
     /**
+     * Resolves the revealed currency cards once during settlement. A positive
+     * net applies +10% to each player's cash in hand; a negative net applies
+     * -10%; a zero net leaves cash unchanged. Each adjustment is rounded to
+     * the nearest ₹5, with exact halfway values rounded upward.
+     */
+    fun applyCurrencyCards(state: GameState, cards: List<CurrencyCard>): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "Currency cards resolve during settlement only." }
+        require(!state.currencyCardsResolved) { "Currency cards have already been resolved for this period." }
+        val net = cards.sumOf { it.percentage }
+        val direction = when {
+            net > 0 -> 1
+            net < 0 -> -1
+            else -> 0
+        }
+        val players = if (direction == 0) state.players else state.players.map { player ->
+            val roundedTenPercent = ((player.cash + 25) / 50) * 5
+            player.copy(cash = player.cash + direction * roundedTenPercent)
+        }
+        return state.copy(players = players, currencyCardsResolved = true)
+    }
+
+    /**
      * Starts the next Bargain Period after settlement. A suspended company's
      * price remains tradable at its frozen/restored price for that whole period.
      */
@@ -247,6 +269,7 @@ object GameEngine {
             phase = GamePhase.BARGAINING,
             pendingRightsIssue = null,
             shareSuspendedCompanies = emptySet(),
+            currencyCardsResolved = false,
             market = market
         )
     }
