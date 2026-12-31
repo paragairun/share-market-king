@@ -13,7 +13,8 @@ class GameStateCodecTest {
                 id = PlayerId("player_1"),
                 cash = 425,
                 holdings = Company.entries.associateWith { if (it == Company.IDEA) 5 else 0 },
-                specialCards = mapOf(SpecialCardType.LOAN_STOCK_MATURED to 1)
+                specialCards = mapOf(SpecialCardType.LOAN_STOCK_MATURED to 1),
+                displayName = "Aarav"
             ),
             PlayerState(PlayerId("player_2"))
         )
@@ -28,6 +29,7 @@ class GameStateCodecTest {
         assertEquals(10, restored.players.first().informationCards.size)
         assertTrue(restored.sharePriceDrawPile.isNotEmpty())
         assertEquals(1, restored.players.first().cardsOf(SpecialCardType.LOAN_STOCK_MATURED))
+        assertEquals("Aarav", restored.players.first().displayName)
     }
 
     @Test
