@@ -410,7 +410,7 @@ object GameEngine {
     fun beginNextBargainPeriod(state: GameState): GameState =
         beginNextBargainPeriod(
             state,
-            (state.sharePriceDrawPile + state.sharePriceDiscardPile).shuffled()
+            (state.sharePriceDrawPile + state.sharePriceDiscardPile)
         )
 
     /** Starts the next period using a shuffled permutation supplied by the session layer. */
