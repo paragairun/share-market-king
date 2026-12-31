@@ -20,7 +20,9 @@ class SettlementCardReviewTest {
     }
 
     private fun card(id: String, owner: String, movement: Int) = OwnedSharePriceCard(
-        id, SharePriceCard(Company.IDEA, 0, movement), PlayerId(owner)
+        id,
+        SharePriceCard(Company.IDEA, Company.IDEA.movementMagnitudes.indexOf(kotlin.math.abs(movement)), movement),
+        PlayerId(owner)
     )
 
     @Test
