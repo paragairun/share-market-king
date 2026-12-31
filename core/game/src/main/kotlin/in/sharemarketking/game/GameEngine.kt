@@ -12,7 +12,7 @@ object GameEngine {
             ?: throw IllegalArgumentException("Viewer is not part of this game.")
         return PlayerGameView(
             viewerId = viewerId,
-            players = state.players.map { PlayerIdentityView(it.id) },
+            players = state.players.map { PlayerIdentityView(it.id, it.displayName) },
             market = state.market.toMap(),
             bargainPeriod = state.bargainPeriod,
             round = state.round,
