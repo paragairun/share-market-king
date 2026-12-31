@@ -1,5 +1,6 @@
 package in.sharemarketking.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,12 +41,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import in.sharemarketking.game.CommandResult
 import in.sharemarketking.game.Company
 import in.sharemarketking.game.GameCommand
 import in.sharemarketking.game.GameEngine
 import in.sharemarketking.game.GamePhase
 import in.sharemarketking.game.GameState
+import in.sharemarketking.game.GameStateCodec
 import in.sharemarketking.game.MarketCardDecks
 import in.sharemarketking.game.PlayerId
 import in.sharemarketking.game.PlayerState
@@ -55,6 +59,25 @@ private val Navy = Color(0xFF14243A)
 private val Green = Color(0xFF16834A)
 private val Red = Color(0xFFC43D42)
 private val Page = Color(0xFFF4F6F8)
+private const val GAME_SAVE_PREFERENCES = "share_market_king_save"
+private const val GAME_SAVE_KEY = "active_game"
+
+private fun loadSavedGame(context: Context): GameState? {
+    val preferences = context.getSharedPreferences(GAME_SAVE_PREFERENCES, Context.MODE_PRIVATE)
+    val serialized = preferences.getString(GAME_SAVE_KEY, null) ?: return null
+    return runCatching { GameStateCodec.decode(serialized) }.getOrElse {
+        preferences.edit().remove(GAME_SAVE_KEY).apply()
+        null
+    }
+}
+
+private fun persistGame(context: Context, state: GameState?) {
+    val preferences = context.getSharedPreferences(GAME_SAVE_PREFERENCES, Context.MODE_PRIVATE)
+    val editor = preferences.edit()
+    if (state == null) editor.remove(GAME_SAVE_KEY)
+    else editor.putString(GAME_SAVE_KEY, GameStateCodec.encode(state))
+    editor.apply()
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,10 +97,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ShareMarketKingApp() {
-    var screen by remember { mutableStateOf("home") }
+    val context = LocalContext.current
+    var game by remember { mutableStateOf(loadSavedGame(context)) }
+    var screen by remember { mutableStateOf(if (game == null) "home" else "handover") }
     var playerCount by remember { mutableIntStateOf(2) }
     var periodCount by remember { mutableIntStateOf(9) }
-    var game by remember { mutableStateOf<GameState?>(null) }
+    LaunchedEffect(game) { persistGame(context, game) }
     var selectedCompany by remember { mutableStateOf<Company?>(null) }
     var tradeType by remember { mutableStateOf("BUY") }
     var quantityText by remember { mutableStateOf("1") }
@@ -92,6 +117,8 @@ private fun ShareMarketKingApp() {
     Surface(modifier = Modifier.fillMaxSize(), color = Page) {
         when (screen) {
             "home" -> HomeScreen(
+                hasSavedGame = game != null,
+                onResumeGame = { screen = "handover" },
                 onNewGame = { screen = "setup" }
             )
             "setup" -> SetupScreen(
@@ -144,7 +171,7 @@ private fun ShareMarketKingApp() {
                             }
                         },
                         onCompany = { selectedCompany = it; tradeType = "BUY"; quantityText = "1" },
-                        onExit = { screen = "home"; game = null },
+                        onExit = { screen = "home" },
                         onBeginReview = {
                             game = GameEngine.beginSettlementCardReview(current)
                         },
@@ -454,7 +481,11 @@ private fun HandoverScreen(
 }
 
 @Composable
-private fun HomeScreen(onNewGame: () -> Unit) {
+private fun HomeScreen(
+    hasSavedGame: Boolean,
+    onResumeGame: () -> Unit,
+    onNewGame: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -465,6 +496,12 @@ private fun HomeScreen(onNewGame: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text("Rule the Market. Become the King.", color = Navy, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(36.dp))
+        if (hasSavedGame) {
+            OutlinedButton(onClick = onResumeGame, modifier = Modifier.fillMaxWidth()) {
+                Text("Resume Saved Game", modifier = Modifier.padding(vertical = 6.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth()) {
             Text("New Pass & Play Game", modifier = Modifier.padding(vertical = 6.dp))
         }
