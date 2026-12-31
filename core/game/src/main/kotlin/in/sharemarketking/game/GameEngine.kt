@@ -9,7 +9,8 @@ object GameEngine {
             phase = GamePhase.BARGAINING,
             round = 1,
             activePlayerIndex = state.startingPlayerIndex,
-            transactionsRemainingByPlayer = state.players.associate { it.id to 1 }
+            transactionsRemainingByPlayer = state.players.associate { it.id to 1 },
+            shareRoleThresholds = seedRoleThresholds(state.players)
         )
     }
 
@@ -195,6 +196,20 @@ object GameEngine {
     }
 
 
+    /** Current company leadership using the approved threshold and tie-break rules. */
+    fun leadership(state: GameState, company: Company): CompanyLeadership {
+        val chairman = state.players
+            .filter { it.sharesIn(company) >= 100 && state.shareRoleThresholds[company]?.get(it.id)?.chairmanReachedAt != null }
+            .minWithOrNull(compareBy<PlayerState> { state.shareRoleThresholds.getValue(company).getValue(it.id).chairmanReachedAt }
+                .thenBy { state.players.indexOf(it) })?.id
+        val director = state.players
+            .filter { it.sharesIn(company) in 50..99 && state.shareRoleThresholds[company]?.get(it.id)?.directorReachedAt != null }
+            .minWithOrNull(compareByDescending<PlayerState> { it.sharesIn(company) }
+                .thenBy { state.shareRoleThresholds.getValue(company).getValue(it.id).directorReachedAt }
+                .thenBy { state.players.indexOf(it) })?.id
+        return CompanyLeadership(chairman, director)
+    }
+
     /**
      * Applies the net revealed share-price movement during settlement.
      * A Share Suspended company is tradable at its frozen price throughout
@@ -300,11 +315,49 @@ object GameEngine {
             holdings = player.holdings + (pending.company to held + quantity)
         )
         val updated = state.copy(
-            players = players,
             pendingRightsIssue = if (updatedPending.resolvedPlayerIds.size == updatedPending.eligiblePlayerIds.size) null else updatedPending,
             transactionHistory = state.transactionHistory + record
         )
         return CommandResult.Accepted(advanceAfterTransaction(updated, players))
+    }
+
+    private fun seedRoleThresholds(players: List<PlayerState>): Map<Company, Map<PlayerId, ShareRoleThresholds>> =
+        Company.entries.mapNotNull { company ->
+            val entries = players.mapNotNull { player ->
+                val shares = player.sharesIn(company)
+                if (shares < 50) null else player.id to ShareRoleThresholds(
+                    directorReachedAt = 0L,
+                    chairmanReachedAt = if (shares >= 100) 0L else null
+                )
+            }.toMap()
+            if (entries.isEmpty()) null else company to entries
+        }.toMap()
+
+    private fun refreshRoleThresholds(state: GameState, updatedPlayers: List<PlayerState>): Map<Company, Map<PlayerId, ShareRoleThresholds>> {
+        val transaction = state.transactionHistory.lastOrNull()
+        return Company.entries.mapNotNull { company ->
+            val entries = state.shareRoleThresholds[company].orEmpty().toMutableMap()
+            state.players.forEachIndexed { index, oldPlayer ->
+                val newShares = updatedPlayers[index].sharesIn(company)
+                val oldShares = oldPlayer.sharesIn(company)
+                val prior = entries[oldPlayer.id] ?: ShareRoleThresholds()
+                val isActor = transaction?.playerId == oldPlayer.id && transaction.company == company
+                val sequence = if (isActor) transaction.id else (transaction?.id ?: 0L) + index + 1L
+                val directorAt = when {
+                    newShares < 50 -> null
+                    oldShares < 50 -> sequence
+                    else -> prior.directorReachedAt ?: sequence
+                }
+                val chairmanAt = when {
+                    newShares < 100 -> null
+                    oldShares < 100 -> sequence
+                    else -> prior.chairmanReachedAt ?: sequence
+                }
+                if (directorAt == null && chairmanAt == null) entries.remove(oldPlayer.id)
+                else entries[oldPlayer.id] = ShareRoleThresholds(directorAt, chairmanAt)
+            }
+            if (entries.isEmpty()) null else company to entries.toMap()
+        }.toMap()
     }
 
     private fun clockwisePlayerIndices(state: GameState): List<Int> =
@@ -327,7 +380,8 @@ object GameEngine {
         val nextPlayer = players[nextPlayerIndex]
         if ((remaining[nextPlayer.id] ?: 0) > 0) {
             return state.copy(players = players, activePlayerIndex = nextPlayerIndex,
-                transactionsRemainingByPlayer = remaining)
+                transactionsRemainingByPlayer = remaining,
+                shareRoleThresholds = refreshRoleThresholds(state, players))
         }
 
         if (remaining.values.all { it == 0 }) {
@@ -335,10 +389,12 @@ object GameEngine {
                 return state.copy(players = players, round = state.round + 1,
                     activePlayerIndex = state.startingPlayerIndex,
                     transactionsRemainingByPlayer = players.associate { it.id to 1 },
-                    pendingRightsIssue = null)
+                    pendingRightsIssue = null,
+                    shareRoleThresholds = refreshRoleThresholds(state, players))
             }
             return state.copy(players = players, phase = GamePhase.SETTLEMENT,
-                transactionsRemainingByPlayer = remaining)
+                transactionsRemainingByPlayer = remaining,
+                shareRoleThresholds = refreshRoleThresholds(state, players))
         }
 
         return state.copy(players = players, activePlayerIndex = nextPlayerIndex,
