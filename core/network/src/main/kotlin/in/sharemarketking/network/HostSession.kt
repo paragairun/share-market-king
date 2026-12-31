@@ -1,6 +1,7 @@
 package sharemarketking.network
 
 import sharemarketking.game.CommandResult
+import sharemarketking.game.Company
 import sharemarketking.game.GameCommand
 import sharemarketking.game.GameEngine
 import sharemarketking.game.GamePhase
@@ -23,6 +24,32 @@ class HostSession(initialState: GameState) {
 
     @Synchronized
     fun viewFor(playerId: PlayerId) = GameEngine.viewForPlayer(state, playerId)
+
+    /** Public-only market projection for a TV or shared Trading Floor screen. */
+    @Synchronized
+    fun publicTradingFloor(): PublicTradingFloorView = PublicTradingFloorView(
+        revision = revision,
+        bargainPeriod = state.bargainPeriod,
+        round = state.round,
+        phase = state.phase,
+        companies = Company.entries.map { company ->
+            val market = state.market.getValue(company)
+            PublicCompanyRow(
+                company = company,
+                currentPrice = market.price,
+                latestMovement = market.latestMovement,
+                isInsolvent = market.isInsolvent,
+                holdings = state.players.map { player ->
+                    PublicCompanyHolding(
+                        playerId = player.id.value,
+                        displayName = player.displayName,
+                        shares = player.sharesIn(company)
+                    )
+                }
+            )
+        },
+        marketHistory = state.marketHistory.toList()
+    )
 
     @Synchronized
     fun submit(envelope: ClientCommandEnvelope): SessionReply {
