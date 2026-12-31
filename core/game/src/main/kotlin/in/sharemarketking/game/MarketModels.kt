@@ -194,6 +194,11 @@ data class GameState(
     /** Prevents the period's currency cards from being applied more than once. */
     val currencyCardsResolved: Boolean = false,
     val currencyCardNetPercentage: Int? = null,
+    /** Settlement gates: all reviewed price movements must precede currency cards. */
+    val sharePriceMovementsResolved: Boolean = false,
+    val reviewedSharePriceMovementsApplied: Boolean = false,
+    /** Explicitly closes the post-currency Share Suspended/effects window. */
+    val specialSettlementEffectsResolved: Boolean = false,
     /** Persistent threshold-crossing order; entries disappear immediately below a threshold. */
     val shareRoleThresholds: Map<Company, Map<PlayerId, ShareRoleThresholds>> = emptyMap(),
     val settlementCardReview: SettlementCardReview? = null,
