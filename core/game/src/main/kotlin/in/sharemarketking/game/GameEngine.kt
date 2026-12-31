@@ -19,6 +19,16 @@ object GameEngine {
         }
 
         val player = state.players[state.activePlayerIndex]
+        val pendingIssue = state.pendingRightsIssue
+        if (pendingIssue?.isOfferPending(player.id) == true) {
+            if (command !is GameCommand.ResolveRightsIssue) {
+                return rejected(RejectionReason.RIGHTS_ISSUE_RESPONSE_REQUIRED)
+            }
+            return resolveRightsIssue(state, player, command.quantity)
+        }
+        if (command is GameCommand.ResolveRightsIssue) {
+            return rejected(RejectionReason.NO_RIGHTS_ISSUE_OFFER)
+        }
         if ((state.transactionsRemainingByPlayer[player.id] ?: 0) <= 0) {
             return CommandResult.Rejected(RejectionReason.NO_TRANSACTION_REMAINING)
         }
@@ -63,6 +73,42 @@ object GameEngine {
                     TransactionType.SELL, command.company, command.quantity, marketState.price, proceeds)
             }
 
+            is GameCommand.PlayRightsIssue -> {
+                if (command.quantity <= 0) return rejected(RejectionReason.INVALID_RIGHTS_ISSUE_QUANTITY)
+                if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) <= 0) {
+                    return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
+                }
+                val held = player.sharesIn(command.company)
+                val entitlement = held / 2
+                if (entitlement <= 0 || held >= Company.MAX_SHARES_PER_PLAYER_PER_COMPANY ||
+                    command.quantity > entitlement ||
+                    held + command.quantity > Company.MAX_SHARES_PER_PLAYER_PER_COMPANY) {
+                    return rejected(RejectionReason.INVALID_RIGHTS_ISSUE_QUANTITY)
+                }
+                val cost = command.quantity * Company.RIGHTS_ISSUE_PRICE
+                if (cost > player.cash) return rejected(RejectionReason.INSUFFICIENT_CASH)
+                val eligible = clockwisePlayerIndices(state).drop(1).map { index ->
+                    state.players[index]
+                }.filter { other ->
+                    (state.transactionsRemainingByPlayer[other.id] ?: 0) > 0 &&
+                        other.sharesIn(command.company) in 1 until Company.MAX_SHARES_PER_PLAYER_PER_COMPANY
+                }.map { it.id }
+                changedPlayers[state.activePlayerIndex] = player.copy(
+                    cash = player.cash - cost,
+                    holdings = player.holdings + (command.company to held + command.quantity),
+                    specialCards = consumeCard(player, SpecialCardType.RIGHTS_ISSUE)
+                )
+                record = TransactionRecord(nextId, state.bargainPeriod, state.round, player.id,
+                    TransactionType.RIGHTS_ISSUE, command.company, command.quantity,
+                    Company.RIGHTS_ISSUE_PRICE, -cost)
+                val issueState = state.copy(
+                    pendingRightsIssue = if (eligible.isEmpty()) null else
+                        PendingRightsIssue(command.company, player.id, eligible)
+                )
+                val updated = issueState.copy(transactionHistory = issueState.transactionHistory + record)
+                return CommandResult.Accepted(advanceAfterTransaction(updated, changedPlayers))
+            }
+
             GameCommand.PlayLoanStockMatured -> {
                 if (player.cardsOf(SpecialCardType.LOAN_STOCK_MATURED) <= 0) {
                     return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
@@ -104,6 +150,42 @@ object GameEngine {
         return CommandResult.Accepted(advanceAfterTransaction(updated, changedPlayers))
     }
 
+    private fun resolveRightsIssue(state: GameState, player: PlayerState, quantity: Int?): CommandResult {
+        val pending = state.pendingRightsIssue ?: return rejected(RejectionReason.NO_RIGHTS_ISSUE_OFFER)
+        if (quantity == null) {
+            val resolved = pending.copy(resolvedPlayerIds = pending.resolvedPlayerIds + player.id)
+            return CommandResult.Accepted(state.copy(
+                pendingRightsIssue = if (resolved.resolvedPlayerIds.size == resolved.eligiblePlayerIds.size) null else resolved
+            ))
+        }
+        val held = player.sharesIn(pending.company)
+        val entitlement = held / 2
+        if (quantity <= 0 || quantity > entitlement ||
+            held + quantity > Company.MAX_SHARES_PER_PLAYER_PER_COMPANY) {
+            return rejected(RejectionReason.INVALID_RIGHTS_ISSUE_QUANTITY)
+        }
+        val cost = quantity * Company.RIGHTS_ISSUE_PRICE
+        if (cost > player.cash) return rejected(RejectionReason.INSUFFICIENT_CASH)
+        val updatedPending = pending.copy(resolvedPlayerIds = pending.resolvedPlayerIds + player.id)
+        val nextId = (state.transactionHistory.lastOrNull()?.id ?: 0L) + 1L
+        val record = TransactionRecord(nextId, state.bargainPeriod, state.round, player.id,
+            TransactionType.RIGHTS_ISSUE, pending.company, quantity, Company.RIGHTS_ISSUE_PRICE, -cost)
+        val players = state.players.toMutableList()
+        players[state.activePlayerIndex] = player.copy(
+            cash = player.cash - cost,
+            holdings = player.holdings + (pending.company to held + quantity)
+        )
+        val updated = state.copy(
+            players = players,
+            pendingRightsIssue = if (updatedPending.resolvedPlayerIds.size == updatedPending.eligiblePlayerIds.size) null else updatedPending,
+            transactionHistory = state.transactionHistory + record
+        )
+        return CommandResult.Accepted(advanceAfterTransaction(updated, players))
+    }
+
+    private fun clockwisePlayerIndices(state: GameState): List<Int> =
+        (state.players.indices).map { offset -> (state.activePlayerIndex + offset) % state.players.size }
+
     private fun consumeCard(player: PlayerState, type: SpecialCardType): Map<SpecialCardType, Int> {
         val remaining = player.cardsOf(type) - 1
         return if (remaining == 0) player.specialCards - type
@@ -128,7 +210,8 @@ object GameEngine {
             if (state.round < 3) {
                 return state.copy(players = players, round = state.round + 1,
                     activePlayerIndex = state.startingPlayerIndex,
-                    transactionsRemainingByPlayer = players.associate { it.id to 1 })
+                    transactionsRemainingByPlayer = players.associate { it.id to 1 },
+                    pendingRightsIssue = null)
             }
             return state.copy(players = players, phase = GamePhase.SETTLEMENT,
                 transactionsRemainingByPlayer = remaining)
