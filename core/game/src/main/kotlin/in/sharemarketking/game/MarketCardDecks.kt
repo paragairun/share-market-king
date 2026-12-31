@@ -38,6 +38,10 @@ object MarketCardDecks {
         }.flatMap { card -> List(copies) { card } }
     }
 
+    /** Stable physical IDs let cards move between hands, draw pile and discard pile without duplication. */
+    fun sharePriceCardInstances(playerCount: Int): List<SharePriceCardInstance> =
+        sharePriceCards(playerCount).mapIndexed { index, card -> SharePriceCardInstance("share-price-${index + 1}", card) }
+
     fun currencyCards(playerCount: Int): List<CurrencyCard> {
         require(playerCount in 2..10) { "A game requires 2 to 10 players." }
         val copiesPerType = if (playerCount <= 6) 4 else 8
