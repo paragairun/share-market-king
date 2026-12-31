@@ -1,4 +1,4 @@
-package in.sharemarketking.game
+package sharemarketking.game
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
