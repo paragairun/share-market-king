@@ -10,14 +10,18 @@ class GameEngineTest {
     ).let(GameEngine::startGame)
 
     private fun reviewAndApplyPriceMovements(state: GameState): GameState {
-        val reviewed = state.copy(
+        var reviewed = state.copy(
             phase = GamePhase.SETTLEMENT,
             round = 3,
-            settlementCardReview = SettlementCardReview(
-                revealedCards = emptyList(),
-                completedCompanies = Company.entries.toSet()
-            )
+            settlementCardReview = null
         )
+        reviewed = GameEngine.beginSettlementCardReview(reviewed)
+        Company.entries.forEach { company ->
+            reviewed = (GameEngine.apply(
+                reviewed,
+                GameCommand.ResolveCompanyCardReview(company, null, null)
+            ) as CommandResult.Accepted).state
+        }
         return GameEngine.applyReviewedSharePriceMovements(reviewed)
     }
 
@@ -294,8 +298,7 @@ class GameEngineTest {
         )
         assertEquals(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS, tooEarly.reason)
 
-        val settlement = reviewAndResolveCurrency(inPlay.copy(phase = GamePhase.SETTLEMENT, round = 3,
-            settlementCardReview = SettlementCardReview(emptyList(), completedCompanies = Company.entries.toSet())))
+        val settlement = reviewAndResolveCurrency(inPlay.copy(phase = GamePhase.SETTLEMENT, round = 3))
         val first = assertIs<CommandResult.Accepted>(
             GameEngine.apply(settlement, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
         ).state
