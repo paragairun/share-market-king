@@ -48,6 +48,14 @@ data class PlayerState(
     fun cardsOf(type: SpecialCardType): Int = specialCards[type] ?: 0
 }
 
+/** First time a player crossed each leadership threshold for a company. */
+data class ShareRoleThresholds(
+    val directorReachedAt: Long? = null,
+    val chairmanReachedAt: Long? = null
+)
+
+data class CompanyLeadership(val chairman: PlayerId?, val director: PlayerId?)
+
 data class PendingRightsIssue(
     val company: Company,
     val cardholderId: PlayerId,
@@ -126,7 +134,9 @@ data class GameState(
     /** Companies already assigned a Share Suspended card for the next Bargain Period. */
     val shareSuspendedCompanies: Set<Company> = emptySet(),
     /** Prevents the period's currency cards from being applied more than once. */
-    val currencyCardsResolved: Boolean = false
+    val currencyCardsResolved: Boolean = false,
+    /** Persistent threshold-crossing order; entries disappear immediately below a threshold. */
+    val shareRoleThresholds: Map<Company, Map<PlayerId, ShareRoleThresholds>> = emptyMap()
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
