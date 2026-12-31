@@ -46,3 +46,9 @@ Save/resume must include cash, holdings, market prices, insolvency, decks and ca
 ## Special-card allocation boundary
 
 The approved specification defines the physical special-card inventory (2 copies per type for 2–6 players; 4 for 7–10) and the effects of each card, but does not define how many special cards are dealt to each player or the draw timing. Do not invent an allocation rule. The rules engine supports the approved card actions and inventory counts; a physical per-card deal/expiry lifecycle, including enforcement of Loan Stock Matured's dealt-period expiry, must wait for an approved dealing rule and be modeled with physical card identities.
+
+## Offline save and resume
+
+The pure Kotlin `GameStateCodec` stores the complete authoritative `GameState` in a versioned schema envelope. The Android Pass & Play app persists that snapshot locally after state changes and offers a resume action from the home screen. A resumed bargaining game returns through the privacy handover screen; a game already in settlement or completed resumes directly at that phase. Unsupported or unreadable save data is discarded rather than partially restored.
+
+This local offline snapshot is not an online-client payload. Online clients must continue to receive only `GameEngine.viewForPlayer(state, viewerId)`.
