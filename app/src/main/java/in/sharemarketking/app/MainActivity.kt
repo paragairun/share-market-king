@@ -190,6 +190,11 @@ private fun ShareMarketKingApp() {
                         },
                         onCompany = { selectedCompany = it; tradeType = "BUY"; quantityText = "1" },
                         onHistoryCompany = { selectedHistoryCompany = it },
+                        onRightsIssueCompany = { company, quantity ->
+                            selectedCompany = company
+                            tradeType = "RIGHTS ISSUE"
+                            quantityText = quantity.toString()
+                        },
                         onExit = { screen = "home" },
                         onBeginReview = {
                             game = GameEngine.beginSettlementCardReview(current)
@@ -665,6 +670,8 @@ private fun TradingScreen(
     message: String?,
     onPass: () -> Unit,
     onCompany: (Company) -> Unit,
+    onHistoryCompany: (Company) -> Unit,
+    onRightsIssueCompany: (Company, Int) -> Unit,
     onExit: () -> Unit,
     onBeginReview: () -> Unit,
     onSpecialAction: (GameCommand) -> Unit,
@@ -791,14 +798,13 @@ private fun TradingScreen(
                 }.forEach { company ->
                     OutlinedButton(
                         onClick = {
-                            selectedCompany = company
-                            tradeType = "RIGHTS ISSUE"
                             val held = player.sharesIn(company)
-                            quantityText = minOf(
+                            val quantity = minOf(
                                 held / 2,
                                 Company.MAX_SHARES_PER_PLAYER_PER_COMPANY - held,
                                 player.cash / Company.RIGHTS_ISSUE_PRICE
-                            ).coerceAtLeast(1).toString()
+                            ).coerceAtLeast(1)
+                            onRightsIssueCompany(company, quantity)
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Play Rights Issue — " + company.displayName) }
