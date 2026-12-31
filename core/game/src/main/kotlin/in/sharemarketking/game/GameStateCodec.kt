@@ -1,4 +1,4 @@
-package in.sharemarketking.game
+package sharemarketking.game
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
