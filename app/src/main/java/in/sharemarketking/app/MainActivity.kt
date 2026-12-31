@@ -429,6 +429,8 @@ private fun SettlementScreen(
             !review.completedCompanies.containsAll(Company.entries) -> {
                 val company = Company.entries.first { it !in review.completedCompanies }
                 val leadership = GameEngine.leadership(state, company)
+                val directorId = leadership.director
+                val chairmanId = leadership.chairman
                 val cards = GameEngine.cardsForCompanyReview(state, company)
                 var directorSelection by remember(state.bargainPeriod, company) { mutableStateOf<String?>(null) }
                 var chairmanSelection by remember(state.bargainPeriod, company) { mutableStateOf<String?>(null) }
@@ -441,8 +443,8 @@ private fun SettlementScreen(
                             val movementLabel = if (card.card.movement >= 0) "+₹" + card.card.movement else "−₹" + -card.card.movement
                             Text(movementLabel + "  •  " + (state.players.firstOrNull { it.id == card.ownerId }?.displayName ?: card.ownerId.value))
                         }
-                        if (leadership.director != null) {
-                            Text("Director: " + (state.players.firstOrNull { it.id == leadership.director }?.displayName ?: leadership.director.value), color = Navy, fontWeight = FontWeight.SemiBold)
+                        if (directorId != null) {
+                            Text("Director: " + (state.players.firstOrNull { it.id == directorId }?.displayName ?: directorId.value), color = Navy, fontWeight = FontWeight.SemiBold)
                             Text("Choose one card from the Director's own hand to remove.")
                             OutlinedButton(onClick = { directorSelection = null }) {
                                 Text(if (directorSelection == null) "Director: no removal" else "Clear Director selection")
@@ -454,8 +456,8 @@ private fun SettlementScreen(
                                 }
                             }
                         }
-                        if (leadership.chairman != null) {
-                            Text("Chairman: " + (state.players.firstOrNull { it.id == leadership.chairman }?.displayName ?: leadership.chairman.value), color = Navy, fontWeight = FontWeight.SemiBold)
+                        if (chairmanId != null) {
+                            Text("Chairman: " + (state.players.firstOrNull { it.id == chairmanId }?.displayName ?: chairmanId.value), color = Navy, fontWeight = FontWeight.SemiBold)
                             Text("Chairman has final authority and may replace the Director's choice.")
                             OutlinedButton(onClick = { chairmanSelection = null }) {
                                 Text(if (chairmanSelection == null) "Chairman: keep Director's choice" else "Clear Chairman override")
