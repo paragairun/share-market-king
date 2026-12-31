@@ -1,10 +1,14 @@
 package in.sharemarketking.game
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class CurrencyCard(val percentage: Int) {
     POSITIVE_TEN(10),
     NEGATIVE_TEN(-10)
 }
 
+@Serializable
 data class SharePriceCard(
     val company: Company,
     /** Distinguishes repeated printed card types, such as Idea's two ±₹5 types. */
