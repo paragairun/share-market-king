@@ -52,3 +52,7 @@ The approved specification defines the physical special-card inventory (2 copies
 The pure Kotlin `GameStateCodec` stores the complete authoritative `GameState` in a versioned schema envelope. The Android Pass & Play app persists that snapshot locally after state changes and offers a resume action from the home screen. A resumed bargaining game returns through the privacy handover screen; a game already in settlement or completed resumes directly at that phase. Unsupported or unreadable save data is discarded rather than partially restored.
 
 This local offline snapshot is not an online-client payload. Online clients must continue to receive only `GameEngine.viewForPlayer(state, viewerId)`.
+
+## Player display names
+
+Each player has a persistent display name separate from the stable internal `PlayerId`. Pass & Play setup collects names, and the handover, active-turn, settlement ownership and final-score screens display them. The safe online `PlayerGameView` exposes public player IDs and display names while continuing to omit other players' portfolios, private cards and personal transaction histories.
