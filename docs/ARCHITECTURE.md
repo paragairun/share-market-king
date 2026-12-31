@@ -36,3 +36,8 @@ Save/resume must include cash, holdings, market prices, insolvency, decks and ca
 - Cover every company, card family, player-count range and insolvency/recovery path.
 - Test duplicate command delivery and reconnect behaviour.
 - Keep UI tests separate from domain-rule tests.
+
+
+## Player-scoped visibility boundary
+
+`GameState` is the authoritative internal state and must never be serialized wholesale to an online client or exposed to the room host. Use `GameEngine.viewForPlayer(state, viewerId)` to create a `PlayerGameView`. It includes public company/market data and player identities, but only the requesting player's portfolio, special-card counts, private information cards, and transaction history. Draw/discard piles and other players' private data are excluded. Online transport and persistence adapters must preserve this boundary.
