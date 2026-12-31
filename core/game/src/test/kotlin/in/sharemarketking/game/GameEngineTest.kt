@@ -184,7 +184,7 @@ class GameEngineTest {
                     specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
                 PlayerState(PlayerId("p3"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 6 else 0 })
             )
-        )
+        ).let(GameEngine::startGame)
         state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state
         state = assertIs<CommandResult.Accepted>(
             GameEngine.apply(state, GameCommand.PlayRightsIssue(Company.IDEA, 5))
@@ -201,7 +201,7 @@ class GameEngineTest {
                 PlayerState(PlayerId("p2"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 8 else 0 }),
                 PlayerState(PlayerId("p3"))
             )
-        )
+        ).let(GameEngine::startGame)
         val afterPlay = assertIs<CommandResult.Accepted>(
             GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
         ).state
