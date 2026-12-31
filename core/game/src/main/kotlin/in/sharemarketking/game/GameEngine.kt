@@ -229,7 +229,7 @@ object GameEngine {
     ): CommandResult {
         if (state.phase != GamePhase.SETTLEMENT) return rejected(RejectionReason.GAME_NOT_BARGAINING)
         val review = state.settlementCardReview ?: return rejected(RejectionReason.SETTLEMENT_REVIEW_NOT_STARTED)
-        if (command.company in review.removals) return rejected(RejectionReason.SETTLEMENT_REVIEW_ALREADY_RESOLVED)
+        if (command.company in review.completedCompanies) return rejected(RejectionReason.SETTLEMENT_REVIEW_ALREADY_RESOLVED)
         val leadership = leadership(state, command.company)
         val directorId = leadership.director
         val chairmanId = leadership.chairman
@@ -261,7 +261,8 @@ object GameEngine {
         }
         return CommandResult.Accepted(state.copy(
             settlementCardReview = review.copy(
-                removals = if (removal == null) review.removals else review.removals + (command.company to removal)
+                removals = if (removal == null) review.removals else review.removals + (command.company to removal),
+                completedCompanies = review.completedCompanies + command.company
             )
         ))
     }
@@ -270,6 +271,7 @@ object GameEngine {
     fun reviewedNetMovements(state: GameState): Map<Company, Int> {
         require(state.phase == GamePhase.SETTLEMENT)
         val review = requireNotNull(state.settlementCardReview) { "Settlement card review has not started." }
+        require(review.completedCompanies.containsAll(Company.entries)) { "Every company's card review must be completed first." }
         return Company.entries.associateWith { company ->
             review.revealedCards.asSequence()
                 .filter { it.card.company == company }
@@ -277,6 +279,10 @@ object GameEngine {
                 .sumOf { it.card.movement }
         }
     }
+
+    /** Finalizes reviewed cards and applies the resulting movements in one deterministic step. */
+    fun applyReviewedSharePriceMovements(state: GameState): GameState =
+        applySharePriceMovements(state, reviewedNetMovements(state))
 
     /**
      * Applies the net revealed share-price movement during settlement.
