@@ -62,6 +62,29 @@ class PrivateInformationCardsTest {
             ).distinct().size)
     }
 
+
+    @Test
+    fun `player view exposes only the requesting player's private information`() {
+        val state = GameEngine.startGame(setup(3))
+        val viewer = GameEngine.viewForPlayer(state, PlayerId("p2"))
+
+        assertEquals(PlayerId("p2"), viewer.viewerId)
+        assertEquals(listOf(PlayerId("p1"), PlayerId("p2"), PlayerId("p3")), viewer.players.map { it.id })
+        assertEquals(10, viewer.ownInformationCards.size)
+        assertTrue(viewer.ownInformationCards.all { it.ownerId == PlayerId("p2") })
+        assertEquals(500, viewer.ownPortfolio.cash)
+        assertEquals(Company.entries.associateWith { 0 }, viewer.ownPortfolio.holdings)
+        assertEquals(emptyList(), viewer.ownTransactionHistory)
+    }
+
+    @Test
+    fun `player view rejects a viewer outside the game`() {
+        val state = GameEngine.startGame(setup())
+        assertFailsWith<IllegalArgumentException> {
+            GameEngine.viewForPlayer(state, PlayerId("outsider"))
+        }
+    }
+
     @Test
     fun `start rejects missing duplicate or altered physical deck inventory`() {
         val deck = MarketCardDecks.sharePriceCardInstances(2)
