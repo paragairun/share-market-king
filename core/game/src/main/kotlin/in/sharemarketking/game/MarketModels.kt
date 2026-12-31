@@ -174,6 +174,38 @@ data class MarketHistoryEntry(
     }
 }
 
+/** Public identity only; other players' portfolios and private cards are not included. */
+data class PlayerIdentityView(val id: PlayerId)
+
+/** The requesting player's private portfolio projection. */
+data class PlayerPortfolioView(
+    val cash: Int,
+    val holdings: Map<Company, Int>,
+    val specialCards: Map<SpecialCardType, Int>
+)
+
+/**
+ * Safe client projection. Never send the authoritative GameState directly to an online client:
+ * only this view is scoped to a single viewer's private portfolio, cards and transaction history.
+ */
+data class PlayerGameView(
+    val viewerId: PlayerId,
+    val players: List<PlayerIdentityView>,
+    val market: Map<Company, CompanyMarketState>,
+    val bargainPeriod: Int,
+    val round: Int,
+    val activePlayerId: PlayerId,
+    val phase: GamePhase,
+    val configuredBargainPeriods: Int,
+    val ownPortfolio: PlayerPortfolioView,
+    val ownInformationCards: List<OwnedSharePriceCard>,
+    val ownTransactionHistory: List<TransactionRecord>,
+    val leadership: Map<Company, CompanyLeadership>,
+    val pendingRightsIssue: PendingRightsIssue?,
+    val shareSuspendedCompanies: Set<Company>,
+    val marketHistory: List<MarketHistoryEntry>
+)
+
 /** Immutable authoritative snapshot for all game modes. */
 data class GameState(
     val players: List<PlayerState>,
