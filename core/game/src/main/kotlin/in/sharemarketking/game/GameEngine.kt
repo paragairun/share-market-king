@@ -2,7 +2,7 @@ package in.sharemarketking.game
 
 /**
  * Pure, deterministic game rules. UI, AI and online clients must all submit commands here.
- * This first vertical slice implements the ordinary buy/sell/pass transaction lifecycle.
+ * This slice implements ordinary transactions and their immutable private-history records.
  */
 object GameEngine {
 
@@ -27,7 +27,8 @@ object GameEngine {
         }
 
         val changedPlayers = state.players.toMutableList()
-        val changedMarket = state.market.toMutableMap()
+        val nextId = (state.transactionHistory.lastOrNull()?.id ?: 0L) + 1L
+        val record: TransactionRecord
 
         when (command) {
             is GameCommand.Buy -> {
@@ -51,6 +52,17 @@ object GameEngine {
                     cash = player.cash - totalCost,
                     holdings = player.holdings + (command.company to newHolding)
                 )
+                record = TransactionRecord(
+                    id = nextId,
+                    bargainPeriod = state.bargainPeriod,
+                    round = state.round,
+                    playerId = player.id,
+                    type = TransactionType.BUY,
+                    company = command.company,
+                    quantity = command.quantity,
+                    pricePerShare = marketState.price,
+                    cashDelta = -totalCost
+                )
             }
 
             is GameCommand.Sell -> {
@@ -66,16 +78,41 @@ object GameEngine {
                 if (command.quantity > currentHolding) {
                     return CommandResult.Rejected(RejectionReason.INSUFFICIENT_SHARES)
                 }
+                val proceeds = marketState.price * command.quantity
                 changedPlayers[state.activePlayerIndex] = player.copy(
-                    cash = player.cash + marketState.price * command.quantity,
+                    cash = player.cash + proceeds,
                     holdings = player.holdings + (command.company to currentHolding - command.quantity)
+                )
+                record = TransactionRecord(
+                    id = nextId,
+                    bargainPeriod = state.bargainPeriod,
+                    round = state.round,
+                    playerId = player.id,
+                    type = TransactionType.SELL,
+                    company = command.company,
+                    quantity = command.quantity,
+                    pricePerShare = marketState.price,
+                    cashDelta = proceeds
                 )
             }
 
-            GameCommand.Pass -> Unit
+            GameCommand.Pass -> {
+                record = TransactionRecord(
+                    id = nextId,
+                    bargainPeriod = state.bargainPeriod,
+                    round = state.round,
+                    playerId = player.id,
+                    type = TransactionType.PASS,
+                    company = null,
+                    quantity = 0,
+                    pricePerShare = 0,
+                    cashDelta = 0
+                )
+            }
         }
 
-        return CommandResult.Accepted(advanceAfterTransaction(state, changedPlayers))
+        val updated = state.copy(transactionHistory = state.transactionHistory + record)
+        return CommandResult.Accepted(advanceAfterTransaction(updated, changedPlayers))
     }
 
     private fun advanceAfterTransaction(
@@ -98,8 +135,6 @@ object GameEngine {
 
         val roundComplete = remaining.values.all { it == 0 }
         if (!roundComplete) {
-            // The next player may already have acted only when the active turn order is malformed.
-            // Do not silently skip or grant an extra transaction.
             return state.copy(
                 players = players,
                 activePlayerIndex = nextPlayerIndex,
