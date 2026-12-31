@@ -140,7 +140,8 @@ data class GameState(
             "Transaction IDs must be unique."
         }
         require(pendingRightsIssue == null || players.any { it.id == pendingRightsIssue.cardholderId })
-        require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })\n        require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
+        require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })
+        require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
             "Every transaction must belong to a player in this game."
         }
     }
