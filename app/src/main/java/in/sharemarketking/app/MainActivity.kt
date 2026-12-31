@@ -631,6 +631,7 @@ private fun TradingScreen(
                 Company.entries.filter { company ->
                     val held = player.sharesIn(company)
                     held >= 2 && held < Company.MAX_SHARES_PER_PLAYER_PER_COMPANY &&
+                        player.cash >= Company.RIGHTS_ISSUE_PRICE &&
                         !state.market.getValue(company).isInsolvent
                 }.forEach { company ->
                     OutlinedButton(
