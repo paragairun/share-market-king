@@ -286,6 +286,42 @@ class GameEngineTest {
     }
 
     @Test
+    fun `currency cards apply net direction to cash and round to nearest five`() {
+        val settlement = game().copy(phase = GamePhase.SETTLEMENT, players = listOf(
+            PlayerState(PlayerId("p1"), cash = 525), PlayerState(PlayerId("p2"), cash = 470)
+        ))
+        val positive = GameEngine.applyCurrencyCards(settlement, listOf(
+            CurrencyCard.POSITIVE_TEN, CurrencyCard.POSITIVE_TEN, CurrencyCard.NEGATIVE_TEN
+        ))
+        assertEquals(580, positive.players[0].cash)
+        assertEquals(515, positive.players[1].cash)
+        assertEquals(true, positive.currencyCardsResolved)
+    }
+
+    @Test
+    fun `currency cards with negative net reduce cash and zero net changes nothing`() {
+        val settlement = game().copy(phase = GamePhase.SETTLEMENT, players = listOf(
+            PlayerState(PlayerId("p1"), cash = 525), PlayerState(PlayerId("p2"), cash = 500)
+        ))
+        val negative = GameEngine.applyCurrencyCards(settlement, listOf(
+            CurrencyCard.NEGATIVE_TEN, CurrencyCard.NEGATIVE_TEN, CurrencyCard.POSITIVE_TEN
+        ))
+        assertEquals(470, negative.players[0].cash)
+        assertEquals(450, negative.players[1].cash)
+        val zero = GameEngine.applyCurrencyCards(settlement, listOf(CurrencyCard.POSITIVE_TEN, CurrencyCard.NEGATIVE_TEN))
+        assertEquals(525, zero.players[0].cash)
+        assertEquals(500, zero.players[1].cash)
+        assertEquals(true, zero.currencyCardsResolved)
+    }
+
+    @Test
+    fun `currency cards can only resolve once and only during settlement`() {
+        val settlement = game().copy(phase = GamePhase.SETTLEMENT)
+        val resolved = GameEngine.applyCurrencyCards(settlement, listOf(CurrencyCard.POSITIVE_TEN))
+        kotlin.test.assertFailsWith<IllegalArgumentException> { GameEngine.applyCurrencyCards(resolved, listOf(CurrencyCard.POSITIVE_TEN)) }
+        kotlin.test.assertFailsWith<IllegalArgumentException> { GameEngine.applyCurrencyCards(game(), emptyList()) }
+    }
+    @Test
     fun `next Bargain Period rotates starting player clockwise`() {
         val settled = game().copy(phase = GamePhase.SETTLEMENT, bargainPeriod = 1)
         val next = GameEngine.beginNextBargainPeriod(settled)
