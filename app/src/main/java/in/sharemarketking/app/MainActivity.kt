@@ -764,12 +764,14 @@ private fun MarketHistoryDialog(
                                         )
                                     }
                                 }
-                                }
                             }
                         }
                     }
                 }
             }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }
