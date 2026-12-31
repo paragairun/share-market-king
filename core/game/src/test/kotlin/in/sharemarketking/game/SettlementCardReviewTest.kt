@@ -11,7 +11,12 @@ class SettlementCardReviewTest {
             PlayerState(PlayerId("director"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 80 else 0 }),
             PlayerState(PlayerId("other"))
         )
-        return GameEngine.startGame(GameState(players = players)).copy(phase = GamePhase.SETTLEMENT, round = 3)
+        val started = GameEngine.startGame(GameState(players = players))
+        return started.copy(
+            players = started.players.map { it.copy(informationCards = emptyList()) },
+            phase = GamePhase.SETTLEMENT,
+            round = 3
+        )
     }
 
     private fun card(id: String, owner: String, movement: Int) = OwnedSharePriceCard(
