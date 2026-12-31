@@ -98,7 +98,7 @@ class GameEngineTest {
             ).state
         }
         assertEquals(GamePhase.SETTLEMENT, state.phase)
-        assertEquals(3, state.transactionHistory.size)
+        assertEquals(6, state.transactionHistory.size)
         assertEquals(listOf(1, 1, 1), state.transactionHistory.groupBy { it.playerId }
             .values.map { it.size }.sorted())
         assertEquals(listOf(1, 1, 2, 2, 3, 3), state.transactionHistory.map { it.round }.sorted())
