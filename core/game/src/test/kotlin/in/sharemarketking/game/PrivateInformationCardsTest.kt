@@ -1,0 +1,90 @@
+package in.sharemarketking.game
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class PrivateInformationCardsTest {
+    private fun setup(playerCount: Int = 2) = GameState(
+        players = (1..playerCount).map { PlayerState(PlayerId("p$it")) }
+    )
+
+    @Test
+    fun `start deals ten private cards to every player and retains the rest`() {
+        val initial = setup(4)
+        val deck = MarketCardDecks.sharePriceCardInstances(4).reversed()
+        val started = GameEngine.startGame(initial, deck)
+
+        assertTrue(started.players.all { it.informationCards.size == 10 })
+        assertEquals(40, started.players.sumOf { it.informationCards.size })
+        assertEquals(84, started.sharePriceDrawPile.size)
+        assertEquals(0, started.sharePriceDiscardPile.size)
+        assertEquals(124, (
+            started.players.flatMap { it.informationCards }.map { it.cardId } +
+                started.sharePriceDrawPile.map { it.cardId }
+            ).distinct().size)
+        started.players.forEach { player ->
+            assertTrue(player.informationCards.all { it.ownerId == player.id })
+        }
+    }
+
+    @Test
+    fun `start rejects missing duplicate or altered physical deck inventory`() {
+        val deck = MarketCardDecks.sharePriceCardInstances(2)
+        assertFailsWith<IllegalArgumentException> { GameEngine.startGame(setup(), deck.drop(1)) }
+        assertFailsWith<IllegalArgumentException> {
+            GameEngine.startGame(setup(), deck.drop(1) + deck.first())
+        }
+        assertFailsWith<IllegalArgumentException> {
+            GameEngine.startGame(setup(), deck.mapIndexed { index, card ->
+                if (index == 0) card.copy(cardId = deck[1].cardId) else card
+            })
+        }
+    }
+
+    @Test
+    fun `settlement reveals and discards each dealt card exactly once`() {
+        var state = GameEngine.startGame(setup())
+        state = state.copy(phase = GamePhase.SETTLEMENT, round = 3)
+        val revealed = state.players.flatMap { it.informationCards }
+        val reviewed = GameEngine.beginSettlementCardReview(state)
+        assertEquals(revealed.map { it.cardId }.toSet(),
+            reviewed.settlementCardReview!!.revealedCards.map { it.cardId }.toSet())
+        assertTrue(reviewed.players.all { it.informationCards.isEmpty() })
+        assertEquals(20, reviewed.sharePriceDiscardPile.size)
+        assertEquals(104, reviewed.sharePriceDrawPile.size)
+    }
+
+    @Test
+    fun `next period redeals ten cards and recycles discarded cards`() {
+        var state = GameEngine.startGame(setup(3))
+        state = state.copy(phase = GamePhase.SETTLEMENT, round = 3)
+        state = GameEngine.beginSettlementCardReview(state)
+        val recycled = state.sharePriceDrawPile + state.sharePriceDiscardPile
+        val next = GameEngine.beginNextBargainPeriod(state, recycled.reversed())
+
+        assertEquals(2, next.bargainPeriod)
+        assertTrue(next.players.all { it.informationCards.size == 10 })
+        assertEquals(94, next.sharePriceDrawPile.size)
+        assertTrue(next.sharePriceDiscardPile.isEmpty())
+        assertEquals(124, (
+            next.players.flatMap { it.informationCards }.map { it.cardId } +
+                next.sharePriceDrawPile.map { it.cardId }
+            ).distinct().size)
+    }
+
+    @Test
+    fun `next period rejects a deck that omits or duplicates a physical card`() {
+        var state = GameEngine.startGame(setup())
+        state = state.copy(phase = GamePhase.SETTLEMENT, round = 3)
+        state = GameEngine.beginSettlementCardReview(state)
+        val available = state.sharePriceDrawPile + state.sharePriceDiscardPile
+        assertFailsWith<IllegalArgumentException> {
+            GameEngine.beginNextBargainPeriod(state, available.drop(1))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            GameEngine.beginNextBargainPeriod(state, available.drop(1) + available.first())
+        }
+    }
+}
