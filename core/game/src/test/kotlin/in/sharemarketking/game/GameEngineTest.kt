@@ -252,6 +252,28 @@ class GameEngineTest {
         assertEquals(1, initial.players[0].cardsOf(SpecialCardType.RIGHTS_ISSUE))
     }
 
+
+    @Test
+    fun `unresolved Rights Issue offer cannot be overwritten by another card`() {
+        val initial = GameState(
+            players = listOf(
+                PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
+                    specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
+                PlayerState(PlayerId("p2"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 8 else 0 },
+                    specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
+                PlayerState(PlayerId("p3"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 6 else 0 })
+            )
+        ).let(GameEngine::startGame)
+        val firstIssue = (GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
+            as CommandResult.Accepted).state
+        val declined = (GameEngine.apply(firstIssue, GameCommand.ResolveRightsIssue(null))
+            as CommandResult.Accepted).state
+        val secondIssue = GameEngine.apply(declined, GameCommand.PlayRightsIssue(Company.IDEA, 4))
+        assertEquals(RejectionReason.RIGHTS_ISSUE_ALREADY_PENDING,
+            (secondIssue as CommandResult.Rejected).reason)
+        assertEquals(listOf(PlayerId("p2"), PlayerId("p3")), declined.pendingRightsIssue?.eligiblePlayerIds)
+    }
+
     @Test
     fun `rights issue offer must be resolved before regular transaction`() {
         val initial = GameState(
