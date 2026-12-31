@@ -387,6 +387,11 @@ class GameEngineTest {
         assertEquals(1, next.activePlayerIndex)
         assertEquals(1, next.round)
         assertEquals(1, next.transactionsRemainingByPlayer[PlayerId("p1")])
+        assertEquals(null, next.settlementCardReview)
+        assertEquals(false, next.sharePriceMovementsResolved)
+        assertEquals(false, next.reviewedSharePriceMovementsApplied)
+        assertEquals(false, next.currencyCardsResolved)
+        assertEquals(false, next.specialSettlementEffectsResolved)
     }
 
 
