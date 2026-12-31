@@ -1,4 +1,4 @@
-package in.sharemarketking.app
+package sharemarketking.app
 
 import android.content.Context
 import android.os.Bundle
@@ -44,18 +44,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import in.sharemarketking.game.CommandResult
-import in.sharemarketking.game.Company
-import in.sharemarketking.game.GameCommand
-import in.sharemarketking.game.GameEngine
-import in.sharemarketking.game.GamePhase
-import in.sharemarketking.game.GameState
-import in.sharemarketking.game.GameStateCodec
-import in.sharemarketking.game.MarketCardDecks
-import in.sharemarketking.game.PlayerId
-import in.sharemarketking.game.PlayerState
-import in.sharemarketking.game.SpecialCardType
-import in.sharemarketking.game.TransactionType
+import sharemarketking.game.CommandResult
+import sharemarketking.game.Company
+import sharemarketking.game.GameCommand
+import sharemarketking.game.GameEngine
+import sharemarketking.game.GamePhase
+import sharemarketking.game.GameState
+import sharemarketking.game.GameStateCodec
+import sharemarketking.game.MarketCardDecks
+import sharemarketking.game.PlayerId
+import sharemarketking.game.PlayerState
+import sharemarketking.game.SpecialCardType
+import sharemarketking.game.TransactionType
 
 private val Navy = Color(0xFF14243A)
 private val Green = Color(0xFF16834A)
