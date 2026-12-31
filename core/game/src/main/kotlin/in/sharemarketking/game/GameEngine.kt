@@ -103,8 +103,8 @@ object GameEngine {
     /** Currency settlement uses only the currency cards actually dealt to players. */
     fun applyDealtCurrencyCards(state: GameState): GameState {
         require(state.phase == GamePhase.SETTLEMENT) { "Currency cards resolve during settlement only." }
-        require(state.revealedCurrencyCards.isNotEmpty() || state.players.all { it.dealtCards.isEmpty() }) {
-            "The dealt currency cards must be revealed before settlement."
+        require(state.settlementCardReview != null) {
+            "Reveal the players' mixed hands before resolving currency cards."
         }
         return applyCurrencyCards(state, state.revealedCurrencyCards)
     }
