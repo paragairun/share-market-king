@@ -5,6 +5,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -747,97 +752,180 @@ private fun MarketHistoryDialog(
                                         )
                                     }
                                 }
+                @Composable
+private fun TradingScreen(
+    state: GameState, message: String?, onPass: () -> Unit, onCompany: (Company) -> Unit,
+    onHistoryCompany: (Company) -> Unit, onMarketHistory: () -> Unit,
+    onRightsIssueCompany: (Company, Int) -> Unit, onExit: () -> Unit,
+    onBeginReview: () -> Unit, onSpecialAction: (GameCommand) -> Unit,
+    onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
+    onApplyReviewedMovements: () -> Unit, onResolveCurrencyCards: () -> Unit,
+    onPlayShareSuspended: (PlayerId, Company) -> Unit,
+    onFinishSettlementEffects: () -> Unit, onNextPeriod: () -> Unit
+) {
+    val player = state.players[state.activePlayerIndex]
+    val rightsOffer = state.pendingRightsIssue?.takeIf { it.isOfferPending(player.id) }
+    var rightsResponseQuantity by remember(state.bargainPeriod, state.round, player.id) { mutableStateOf("1") }
+    val portfolioValue = Company.entries.sumOf { c -> player.sharesIn(c) * state.market.getValue(c).price }
+    val wealth = player.cash + portfolioValue
+    val trading = state.phase == GamePhase.BARGAINING
+    Column(Modifier.fillMaxSize().background(Color(0xFFF0F3F8)).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().background(Color(0xFF101D31)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("SHARE MARKET", color = Color(0xFF9FB3CC), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("KING", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("RULE THE MARKET", color = Color(0xFF62D99A), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("BARGAIN PERIOD", color = Color(0xFF9FB3CC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(state.bargainPeriod.toString() + " / " + state.configuredBargainPeriods, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text("ROUND " + state.round + " OF 3", color = Color(0xFF62D99A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF1B2D47)).padding(13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("CURRENT PLAYER", color = Color(0xFF91A8C5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(player.displayName, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(if (trading) "Your move. Make it count." else "Settlement in progress", color = Color(0xFFB7C7D9), fontSize = 11.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("CASH", color = Color(0xFF91A8C5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("₹" + player.cash, color = Color(0xFF72E2A5), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MetricTile("PORTFOLIO", "₹" + portfolioValue, Modifier.weight(1f), Color(0xFF243B5B))
+                MetricTile("TOTAL WEALTH", "₹" + wealth, Modifier.weight(1f), Color(0xFF214A43))
+                MetricTile("SHARES", Company.entries.sumOf { player.sharesIn(it) }.toString(), Modifier.weight(1f), Color(0xFF493D62))
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 16.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("THE TRADING FLOOR", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Text("7 listed companies • every player's position", color = Color(0xFF69798E), fontSize = 11.sp)
+                }
+                TextButton(onClick = onMarketHistory) { Text("HISTORY", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("LIVE MARKET", state.players.size.toString() + " PLAYERS", "3 ROUNDS").forEach { tag ->
+                    Text(tag, Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFFE0E8F1)).padding(horizontal = 8.dp, vertical = 5.dp),
+                        color = Navy, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+
+        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Company.entries.forEach { company ->
+                val market = state.market.getValue(company)
+                val move = market.latestMovement ?: 0
+                val accent = if (market.isInsolvent || move < 0) Red else if (move > 0) Green else Color(0xFF77869A)
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDF2F8)), contentAlignment = Alignment.Center) {
+                                Text(company.displayName.take(2).uppercase(), color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(company.displayName.uppercase(), color = Navy, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(if (market.isInsolvent) "TRADING HALTED" else "LISTED EQUITY", color = Color(0xFF7A8798), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("₹" + market.price, color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                Text(when { market.isInsolvent -> "INSOLVENT"; move > 0 -> "▲ +₹" + move; move < 0 -> "▼ −₹" + (-move); else -> "● NO CHANGE" },
+                                    color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF3F6F9)).padding(9.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("SHAREHOLDERS • " + state.players.sumOf { it.sharesIn(company) } + " SHARES HELD",
+                                color = Color(0xFF77869A), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                state.players.forEach { holder ->
+                                    val count = holder.sharesIn(company)
+                                    Column(Modifier.width(82.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(if (holder.id == player.id) Color(0xFFE1F3E8) else Color.White)
+                                        .border(1.dp, if (holder.id == player.id) Color(0xFF83C59E) else Color(0xFFE2E8EF), RoundedCornerShape(8.dp))
+                                        .padding(7.dp)) {
+                                        Text(holder.displayName.take(9) + if (holder.id == player.id) " • YOU" else "",
+                                            color = if (holder.id == player.id) Green else Color(0xFF69798E), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text(count.toString(), color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                                        Text("SHARES", color = Color(0xFF8995A5), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { onHistoryCompany(company) }, Modifier.weight(1f).height(39.dp),
+                                shape = RoundedCornerShape(9.dp)) { Text("PRICE CHART", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            Button(onClick = { onCompany(company) }, Modifier.weight(1f).height(39.dp),
+                                enabled = trading && rightsOffer == null && !market.isInsolvent, shape = RoundedCornerShape(9.dp)) {
+                                Text(if (market.isInsolvent) "HALTED" else "TRADE STOCK", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
         }
-    )
-}
 
-@Composable
-private fun TradingScreen(
-    state: GameState,
-    message: String?,
-    onPass: () -> Unit,
-    onCompany: (Company) -> Unit,
-    onHistoryCompany: (Company) -> Unit,
-    onMarketHistory: () -> Unit,
-    onRightsIssueCompany: (Company, Int) -> Unit,
-    onExit: () -> Unit,
-    onBeginReview: () -> Unit,
-    onSpecialAction: (GameCommand) -> Unit,
-    onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
-    onApplyReviewedMovements: () -> Unit,
-    onResolveCurrencyCards: () -> Unit,
-    onPlayShareSuspended: (PlayerId, Company) -> Unit,
-    onFinishSettlementEffects: () -> Unit,
-    onNextPeriod: () -> Unit
-) {
-    val player = state.players[state.activePlayerIndex]
-    val rightsOffer = state.pendingRightsIssue?.takeIf { it.isOfferPending(player.id) }
-    var rightsResponseQuantity by remember(state.bargainPeriod, state.round, player.id) { mutableStateOf("1") }
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Text("SHARE MARKET KING", color = Navy, fontWeight = FontWeight.Black)
-                Text("Period ${state.bargainPeriod}/${state.configuredBargainPeriods}  •  Round ${state.round}/3", color = Color.Gray)
+        if (trading && rightsOffer != null) {
+            val company = rightsOffer.company
+            val held = player.sharesIn(company)
+            val maximum = minOf(held / 2, Company.MAX_SHARES_PER_PLAYER_PER_COMPANY - held, player.cash / Company.RIGHTS_ISSUE_PRICE)
+            ActionPanel("RIGHTS ISSUE OFFER", "Your eligible subscription for this round.") {
+                Text(company.displayName + " • ₹" + Company.RIGHTS_ISSUE_PRICE + " per share • Entitlement " + held / 2, color = Navy)
+                OutlinedTextField(value = rightsResponseQuantity, onValueChange = { rightsResponseQuantity = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Quantity to buy") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                Button(onClick = { onSpecialAction(GameCommand.ResolveRightsIssue(rightsResponseQuantity.toIntOrNull())) },
+                    enabled = (rightsResponseQuantity.toIntOrNull() ?: 0) in 1..maximum, modifier = Modifier.fillMaxWidth()) { Text("ACCEPT & BUY") }
+                OutlinedButton(onClick = { onSpecialAction(GameCommand.ResolveRightsIssue(null)) }, modifier = Modifier.fillMaxWidth()) { Text("DECLINE OFFER") }
             }
-            TextButton(onClick = onExit) { Text("Exit") }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("CURRENT TURN", color = Color(0xFFB9C9DA), style = MaterialTheme.typography.labelMedium)
-                Text(player.displayName, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Cash  ₹${player.cash}", color = Color.White)
-                Text("One transaction available", color = Color(0xFFB9C9DA))
-            }
-        }
-        val portfolioValue = Company.entries.sumOf { company ->
-            player.sharesIn(company) * state.market.getValue(company).price
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("YOUR PORTFOLIO", color = Navy, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Shares value")
-                    Text("₹$portfolioValue", fontWeight = FontWeight.SemiBold)
+        } else if (trading) {
+            if (player.cardsOf(SpecialCardType.LOAN_STOCK_MATURED) > 0) {
+                OutlinedButton(onClick = { onSpecialAction(GameCommand.PlayLoanStockMatured) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text("PLAY LOAN STOCK MATURED • RECEIVE ₹100")
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Total wealth")
-                    Text("₹${player.cash + portfolioValue}", color = Green, fontWeight = FontWeight.Bold)
+            }
+            if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) > 0 && state.pendingRightsIssue == null) {
+                ActionPanel("RIGHTS ISSUE", "Choose an eligible company.") {
+                    Company.entries.filter { c ->
+                        val held = player.sharesIn(c)
+                        held >= 2 && held < Company.MAX_SHARES_PER_PLAYER_PER_COMPANY && player.cash >= Company.RIGHTS_ISSUE_PRICE && !state.market.getValue(c).isInsolvent
+                    }.forEach { c ->
+                        OutlinedButton(onClick = {
+                            val held = player.sharesIn(c)
+                            val quantity = minOf(held / 2, Company.MAX_SHARES_PER_PLAYER_PER_COMPANY - held, player.cash / Company.RIGHTS_ISSUE_PRICE).coerceAtLeast(1)
+                            onRightsIssueCompany(c, quantity)
+                        }, Modifier.fillMaxWidth()) { Text("PLAY RIGHTS ISSUE — " + c.displayName) }
+                    }
+                }
+            }
+            if (player.cardsOf(SpecialCardType.DEBENTURE) > 0) {
+                ActionPanel("DEBENTURE", "Redeem shares held in an insolvent company.") {
+                    state.market.filter { (c, m) -> m.isInsolvent && player.sharesIn(c) > 0 }.forEach { (c, _) ->
+                        OutlinedButton(onClick = { onSpecialAction(GameCommand.RedeemDebenture(c)) }, Modifier.fillMaxWidth()) { Text("REDEEM " + c.displayName) }
+                    }
                 }
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF0F7))) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("YOUR PRIVATE INFORMATION CARDS", color = Navy, fontWeight = FontWeight.Bold)
-                Text("Only you should view these. You may consult them throughout all 3 rounds.",
-                    color = Color.DarkGray, style = MaterialTheme.typography.bodySmall)
+        if (trading) {
+            ActionPanel("YOUR PRIVATE INFORMATION CARDS", "Only the active player should view these cards.") {
                 player.informationCards.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { owned ->
-                            Card(
-                                modifier = Modifier.weight(1f),
-                                colors = CardDefaults.cardColors(containerColor = Color.White)
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                    Text(owned.card.company.displayName, color = Navy, fontWeight = FontWeight.SemiBold)
-                                    val movement = owned.card.movement
-                                    Text(
-                                        if (movement > 0) "+₹$movement" else "−₹${-movement}",
-                                        color = if (movement > 0) Green else Red,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                            val move = owned.card.movement
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                                .background(if (move >= 0) Color(0xFFE7F5ED) else Color(0xFFFBEAEC)).padding(10.dp)) {
+                                Text(owned.card.company.displayName, color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(if (move > 0) "+₹" + move else "−₹" + (-move), color = if (move > 0) Green else Red, fontSize = 18.sp, fontWeight = FontWeight.Black)
                             }
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -846,196 +934,67 @@ private fun TradingScreen(
             }
         }
 
-        if (state.phase == GamePhase.BARGAINING && rightsOffer != null) {
-            val company = rightsOffer.company
-            val held = player.sharesIn(company)
-            val maxEntitlement = minOf(
-                held / 2,
-                Company.MAX_SHARES_PER_PLAYER_PER_COMPANY - held,
-                player.cash / Company.RIGHTS_ISSUE_PRICE
-            )
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF0F7))) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("RIGHTS ISSUE OFFER", color = Navy, fontWeight = FontWeight.Bold)
-                    Text(company.displayName + "  •  ₹" + Company.RIGHTS_ISSUE_PRICE + " per share")
-                    Text("Your entitlement: " + (held / 2) + " shares. Affordable now: " + maxEntitlement)
-                    OutlinedTextField(
-                        value = rightsResponseQuantity,
-                        onValueChange = { rightsResponseQuantity = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Quantity to buy") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
-                    )
-                    Button(
-                        onClick = { onSpecialAction(GameCommand.ResolveRightsIssue(rightsResponseQuantity.toIntOrNull())) },
-                        enabled = (rightsResponseQuantity.toIntOrNull() ?: 0) in 1..maxEntitlement,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Accept and buy shares") }
-                    OutlinedButton(
-                        onClick = { onSpecialAction(GameCommand.ResolveRightsIssue(null)) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Decline offer") }
+        ActionPanel("YOUR RECENT TRANSACTIONS", "Private to you • latest five") {
+            val history = state.transactionHistory.filter { it.playerId == player.id }.takeLast(5).asReversed()
+            if (history.isEmpty()) Text("Your trades will appear here after your first transaction.", color = Color.Gray)
+            history.forEach { t ->
+                val label = when (t.type) {
+                    TransactionType.BUY -> "Bought " + t.quantity + " " + t.company?.displayName.orEmpty()
+                    TransactionType.SELL -> "Sold " + t.quantity + " " + t.company?.displayName.orEmpty()
+                    else -> t.type.name.replace('_', ' ')
                 }
-            }
-        } else if (state.phase == GamePhase.BARGAINING) {
-            if (player.cardsOf(SpecialCardType.LOAN_STOCK_MATURED) > 0) {
-                OutlinedButton(
-                    onClick = { onSpecialAction(GameCommand.PlayLoanStockMatured) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Use Loan Stock Matured — receive ₹100") }
-            }
-            if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) > 0 && state.pendingRightsIssue == null) {
-                Text("Rights Issue", color = Navy, fontWeight = FontWeight.Bold)
-                Company.entries.filter { company ->
-                    val held = player.sharesIn(company)
-                    held >= 2 && held < Company.MAX_SHARES_PER_PLAYER_PER_COMPANY &&
-                        player.cash >= Company.RIGHTS_ISSUE_PRICE &&
-                        !state.market.getValue(company).isInsolvent
-                }.forEach { company ->
-                    OutlinedButton(
-                        onClick = {
-                            val held = player.sharesIn(company)
-                            val quantity = minOf(
-                                held / 2,
-                                Company.MAX_SHARES_PER_PLAYER_PER_COMPANY - held,
-                                player.cash / Company.RIGHTS_ISSUE_PRICE
-                            ).coerceAtLeast(1)
-                            onRightsIssueCompany(company, quantity)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Play Rights Issue — " + company.displayName) }
-                }
-            }
-            if (player.cardsOf(SpecialCardType.DEBENTURE) > 0) {
-                state.market.filter { (company, market) ->
-                    market.isInsolvent && player.sharesIn(company) > 0
-                }.forEach { (company, _) ->
-                    OutlinedButton(
-                        onClick = { onSpecialAction(GameCommand.RedeemDebenture(company)) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Redeem Debenture — " + company.displayName) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(label, color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text("Period " + t.bargainPeriod + " • Round " + t.round, color = Color.Gray, fontSize = 10.sp)
+                    }
+                    Text((if (t.cashDelta >= 0) "+" else "−") + "₹" + kotlin.math.abs(t.cashDelta),
+                        color = if (t.cashDelta >= 0) Green else Red, fontWeight = FontWeight.Bold)
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Trading floor", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
-            TextButton(onClick = onMarketHistory) { Text("Market history") }
-        }
-        Company.entries.forEach { company ->
-            val market = state.market.getValue(company)
-            val holding = player.sharesIn(company)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(company.displayName, color = Navy, fontWeight = FontWeight.Bold)
-                        Text("All players' holdings", color = Color.Gray, style = MaterialTheme.typography.labelSmall)
-                        state.players.forEach { holder ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    holder.displayName + if (holder.id == player.id) " (you)" else "",
-                                    color = if (holder.id == player.id) Navy else Color.DarkGray,
-                                    fontWeight = if (holder.id == player.id) FontWeight.Bold else FontWeight.Normal,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    "${holder.sharesIn(company)} shares",
-                                    color = if (holder.sharesIn(company) > 0) Navy else Color.Gray,
-                                    fontWeight = if (holder.sharesIn(company) > 0) FontWeight.SemiBold else FontWeight.Normal,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("₹${market.price}", color = Navy, fontWeight = FontWeight.Bold)
-                        val movement = market.latestMovement ?: 0
-                        Text(
-                            if (market.isInsolvent) "INSOLVENT" else if (movement > 0) "↑ ₹$movement" else if (movement < 0) "↓ ₹${-movement}" else "—",
-                            color = if (market.isInsolvent) Red else if (movement > 0) Green else if (movement < 0) Red else Color.Gray,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                    Column {
-                        TextButton(onClick = { onHistoryCompany(company) }) { Text("History") }
-                        TextButton(
-                            onClick = { onCompany(company) },
-                            enabled = state.phase == GamePhase.BARGAINING && rightsOffer == null
-                        ) { Text("Trade") }
-                    }
-                }
-            }
-        }
-        Text("Your transaction history", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
-        val personalHistory = state.transactionHistory.filter { it.playerId == player.id }.takeLast(5).asReversed()
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (personalHistory.isEmpty()) {
-                    Text("Your completed transactions will appear here.", color = Color.Gray)
-                } else {
-                    personalHistory.forEach { transaction ->
-                        val description = when (transaction.type) {
-                            TransactionType.BUY -> "Bought ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
-                            TransactionType.SELL -> "Sold ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
-                            else -> transaction.type.name.replace('_', ' ')
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) {
-                                Text(description, color = Navy, fontWeight = FontWeight.Medium)
-                                Text("Period ${transaction.bargainPeriod} • Round ${transaction.round}", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text(if (transaction.cashDelta >= 0) "+₹${transaction.cashDelta}" else "−₹${-transaction.cashDelta}",
-                                color = if (transaction.cashDelta >= 0) Green else Red)
-                        }
-                    }
-                }
-            }
-        }
+
         when (state.phase) {
-            GamePhase.BARGAINING -> Button(onClick = onPass, modifier = Modifier.fillMaxWidth()) {
-                Text("Pass this transaction")
-            }
-            GamePhase.SETTLEMENT -> SettlementScreen(
-                state, onBeginReview, onResolveCompanyReview, onApplyReviewedMovements,
-                onResolveCurrencyCards, onPlayShareSuspended,
-                onFinishSettlementEffects, onNextPeriod
-            )
-            GamePhase.COMPLETED -> Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("GAME COMPLETE", color = Green, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                    Text("Final wealth", color = Navy, fontWeight = FontWeight.Bold)
-                    state.players.sortedByDescending { finalPlayer ->
-                        finalPlayer.cash + Company.entries.sumOf { company ->
-                            finalPlayer.sharesIn(company) * state.market.getValue(company).price
-                        }
-                    }.forEach { finalPlayer ->
-                        val wealth = finalPlayer.cash + Company.entries.sumOf { company ->
-                            finalPlayer.sharesIn(company) * state.market.getValue(company).price
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(finalPlayer.displayName)
-                            Text("₹" + wealth, color = Green, fontWeight = FontWeight.Bold)
-                        }
+            GamePhase.BARGAINING -> Button(onClick = onPass, Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(49.dp),
+                shape = RoundedCornerShape(11.dp)) { Text("PASS THIS TURN", fontWeight = FontWeight.Bold) }
+            GamePhase.SETTLEMENT -> SettlementScreen(state, onBeginReview, onResolveCompanyReview, onApplyReviewedMovements,
+                onResolveCurrencyCards, onPlayShareSuspended, onFinishSettlementEffects, onNextPeriod)
+            GamePhase.COMPLETED -> ActionPanel("GAME COMPLETE", "Final wealth leaderboard") {
+                state.players.sortedByDescending { p -> p.cash + Company.entries.sumOf { c -> p.sharesIn(c) * state.market.getValue(c).price } }.forEachIndexed { index, p ->
+                    val total = p.cash + Company.entries.sumOf { c -> p.sharesIn(c) * state.market.getValue(c).price }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text((index + 1).toString() + ". " + p.displayName, color = Navy, fontWeight = FontWeight.Bold)
+                        Text("₹" + total, color = Green, fontWeight = FontWeight.Black)
                     }
                 }
             }
             else -> Unit
         }
-        if (message != null) Text(message, color = Navy, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(12.dp))
+        if (message != null) Text(message, Modifier.padding(16.dp), color = Navy)
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("RULE THE MARKET. BECOME THE KING.", color = Color(0xFF7C899A), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onExit) { Text("EXIT GAME") }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun MetricTile(label: String, value: String, modifier: Modifier, tint: Color) {
+    Column(modifier.clip(RoundedCornerShape(10.dp)).background(tint).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Color(0xFFD2DCE8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ActionPanel(title: String, subtitle: String, content: @Composable Column.() -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(title, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(subtitle, color = Color(0xFF758397), fontSize = 11.sp)
+            content()
+        }
     }
 }
