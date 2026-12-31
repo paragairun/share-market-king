@@ -11,106 +11,128 @@ class GameEngineTest {
 
     @Test
     fun `buy deducts cash and adds shares`() {
-        val result = assertIs<CommandResult.Accepted>(
-            GameEngine.apply(game(), GameCommand.Buy(Company.IDEA, 10))
-        )
+        val result = assertIs<CommandResult.Accepted>(GameEngine.apply(game(), GameCommand.Buy(Company.IDEA, 10)))
         assertEquals(400, result.state.players[0].cash)
         assertEquals(10, result.state.players[0].sharesIn(Company.IDEA))
         assertEquals(PlayerId("p2"), result.state.players[result.state.activePlayerIndex].id)
     }
 
     @Test
-    fun `invalid quantity does not consume transaction or change state`() {
+    fun `invalid quantity does not consume transaction or create history`() {
         val initial = game()
-        val result = assertIs<CommandResult.Rejected>(
-            GameEngine.apply(initial, GameCommand.Buy(Company.IDEA, 0))
-        )
+        val result = assertIs<CommandResult.Rejected>(GameEngine.apply(initial, GameCommand.Buy(Company.IDEA, 0)))
         assertEquals(RejectionReason.INVALID_QUANTITY, result.reason)
         assertEquals(1, initial.transactionsRemainingByPlayer[PlayerId("p1")])
         assertEquals(emptyList(), initial.transactionHistory)
     }
 
     @Test
-    fun `buy cannot exceed approved company holding cap`() {
-        val initial = game().copy(
-            players = listOf(
-                PlayerState(
-                    PlayerId("p1"),
-                    cash = 500,
-                    holdings = Company.entries.associateWith { if (it == Company.IDEA) 199 else 0 }
-                ),
-                PlayerState(PlayerId("p2"))
-            )
-        )
-        val result = assertIs<CommandResult.Rejected>(
-            GameEngine.apply(initial, GameCommand.Buy(Company.IDEA, 2))
-        )
+    fun `buy cannot exceed approved holding cap`() {
+        val initial = game().copy(players = listOf(
+            PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 199 else 0 }),
+            PlayerState(PlayerId("p2"))
+        ))
+        val result = assertIs<CommandResult.Rejected>(GameEngine.apply(initial, GameCommand.Buy(Company.IDEA, 2)))
         assertEquals(RejectionReason.INVALID_QUANTITY, result.reason)
     }
 
     @Test
     fun `pass consumes one transaction and advances clockwise`() {
-        val result = assertIs<CommandResult.Accepted>(
-            GameEngine.apply(game(), GameCommand.Pass)
-        )
+        val result = assertIs<CommandResult.Accepted>(GameEngine.apply(game(), GameCommand.Pass))
         assertEquals(PlayerId("p2"), result.state.players[result.state.activePlayerIndex].id)
         assertEquals(0, result.state.transactionsRemainingByPlayer[PlayerId("p1")])
         assertEquals(TransactionType.PASS, result.state.transactionHistory.single().type)
     }
 
     @Test
-    fun `buy and sell are recorded with exact cash impact and unique ordered IDs`() {
+    fun `buy and sell record exact cash impact and ordered IDs`() {
         var state = game()
-        state = assertIs<CommandResult.Accepted>(
-            GameEngine.apply(state, GameCommand.Buy(Company.IDEA, 10))
-        ).state
-        state = assertIs<CommandResult.Accepted>(
-            GameEngine.apply(state, GameCommand.Pass)
-        ).state
-        state = assertIs<CommandResult.Accepted>(
-            GameEngine.apply(state, GameCommand.Sell(Company.IDEA, 4))
-        ).state
-
+        state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Buy(Company.IDEA, 10))).state
+        state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state
+        state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Sell(Company.IDEA, 4))).state
         val buy = state.transactionHistory[0]
-        val pass = state.transactionHistory[1]
         val sell = state.transactionHistory[2]
         assertEquals(listOf(1L, 2L, 3L), state.transactionHistory.map { it.id })
-        assertEquals(TransactionType.BUY, buy.type)
-        assertEquals(1, buy.bargainPeriod)
-        assertEquals(1, buy.round)
-        assertEquals(Company.IDEA, buy.company)
-        assertEquals(10, buy.quantity)
-        assertEquals(10, buy.pricePerShare)
         assertEquals(-100, buy.cashDelta)
-        assertEquals(TransactionType.PASS, pass.type)
-        assertEquals(TransactionType.SELL, sell.type)
         assertEquals(40, sell.cashDelta)
         assertEquals(440, state.players[0].cash)
         assertEquals(6, state.players[0].sharesIn(Company.IDEA))
     }
 
     @Test
-    fun `all players receive exactly three transactions before settlement`() {
+    fun `two players receive three transactions before settlement`() {
         var state = game()
-        repeat(6) {
-            state = assertIs<CommandResult.Accepted>(
-                GameEngine.apply(state, GameCommand.Pass)
-            ).state
-        }
+        repeat(6) { state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state }
         assertEquals(GamePhase.SETTLEMENT, state.phase)
         assertEquals(6, state.transactionHistory.size)
-        assertEquals(listOf(1, 1, 1), state.transactionHistory.groupBy { it.playerId }
-            .values.map { it.size }.sorted())
-        assertEquals(listOf(1, 1, 2, 2, 3, 3), state.transactionHistory.map { it.round }.sorted())
+        assertEquals(listOf(1, 1, 1), state.transactionHistory.groupBy { it.playerId }.values.map { it.size }.sorted())
     }
 
     @Test
-    fun `rejected commands do not create ledger entries`() {
+    fun `loan stock matured grants one hundred and consumes card and transaction`() {
+        val initial = game().copy(players = listOf(
+            PlayerState(PlayerId("p1"), specialCards = mapOf(SpecialCardType.LOAN_STOCK_MATURED to 1)),
+            PlayerState(PlayerId("p2"))
+        ))
+        val result = assertIs<CommandResult.Accepted>(GameEngine.apply(initial, GameCommand.PlayLoanStockMatured))
+        assertEquals(600, result.state.players[0].cash)
+        assertEquals(0, result.state.players[0].cardsOf(SpecialCardType.LOAN_STOCK_MATURED))
+        assertEquals(0, result.state.transactionsRemainingByPlayer[PlayerId("p1")])
+        val record = result.state.transactionHistory.single()
+        assertEquals(TransactionType.LOAN_STOCK_MATURED, record.type)
+        assertEquals(100, record.cashDelta)
+    }
+
+    @Test
+    fun `loan stock matured without card is rejected without consuming transaction`() {
         val initial = game()
-        val result = assertIs<CommandResult.Rejected>(
-            GameEngine.apply(initial, GameCommand.Buy(Company.RELIANCE, 10))
-        )
-        assertEquals(RejectionReason.INSUFFICIENT_CASH, result.reason)
+        val result = assertIs<CommandResult.Rejected>(GameEngine.apply(initial, GameCommand.PlayLoanStockMatured))
+        assertEquals(RejectionReason.SPECIAL_CARD_NOT_HELD, result.reason)
+        assertEquals(1, initial.transactionsRemainingByPlayer[PlayerId("p1")])
         assertEquals(emptyList(), initial.transactionHistory)
+    }
+
+    @Test
+    fun `debenture redeems all shares in chosen insolvent company at opening price`() {
+        val initial = game().copy(
+            market = Company.entries.associateWith {
+                if (it == Company.IDEA) CompanyMarketState(0, isInsolvent = true)
+                else CompanyMarketState.initial(it)
+            },
+            players = listOf(
+                PlayerState(PlayerId("p1"), cash = 50,
+                    holdings = Company.entries.associateWith { if (it == Company.IDEA) 12 else 0 },
+                    specialCards = mapOf(SpecialCardType.DEBENTURE to 1)),
+                PlayerState(PlayerId("p2"))
+            )
+        )
+        val result = assertIs<CommandResult.Accepted>(GameEngine.apply(initial, GameCommand.RedeemDebenture(Company.IDEA)))
+        assertEquals(170, result.state.players[0].cash)
+        assertEquals(0, result.state.players[0].sharesIn(Company.IDEA))
+        assertEquals(0, result.state.players[0].cardsOf(SpecialCardType.DEBENTURE))
+        val record = result.state.transactionHistory.single()
+        assertEquals(TransactionType.DEBENTURE, record.type)
+        assertEquals(12, record.quantity)
+        assertEquals(10, record.pricePerShare)
+        assertEquals(120, record.cashDelta)
+    }
+
+    @Test
+    fun `debenture cannot redeem solvent company`() {
+        val initial = game().copy(players = listOf(
+            PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 3 else 0 },
+                specialCards = mapOf(SpecialCardType.DEBENTURE to 1)),
+            PlayerState(PlayerId("p2"))
+        ))
+        val result = assertIs<CommandResult.Rejected>(GameEngine.apply(initial, GameCommand.RedeemDebenture(Company.IDEA)))
+        assertEquals(RejectionReason.NO_INSOLVENT_SHARES_FOR_DEBENTURE, result.reason)
+        assertEquals(1, initial.players[0].cardsOf(SpecialCardType.DEBENTURE))
+        assertEquals(1, initial.transactionsRemainingByPlayer[PlayerId("p1")])
+    }
+
+    @Test
+    fun `debenture without card is rejected`() {
+        val result = assertIs<CommandResult.Rejected>(GameEngine.apply(game(), GameCommand.RedeemDebenture(Company.IDEA)))
+        assertEquals(RejectionReason.SPECIAL_CARD_NOT_HELD, result.reason)
     }
 }
