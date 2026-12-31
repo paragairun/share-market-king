@@ -3,9 +3,24 @@ package in.sharemarketking.game
 /** Pure, deterministic rules shared by offline, AI and online play. */
 object GameEngine {
 
-    fun startGame(state: GameState): GameState {
+    fun startGame(state: GameState): GameState =
+        startGame(state, MarketCardDecks.sharePriceCardInstances(state.players.size))
+
+    /** Starts a game with a session-layer-shuffled physical deck. */
+    fun startGame(state: GameState, shuffledSharePriceDeck: List<SharePriceCardInstance>): GameState {
         require(state.phase == GamePhase.SETUP) { "Only a game in setup can be started." }
+        val expected = MarketCardDecks.sharePriceCardInstances(state.players.size).groupingBy { it.card }.eachCount()
+        require(shuffledSharePriceDeck.size == expected.values.sum()) { "The share-price deck has an invalid size." }
+        require(shuffledSharePriceDeck.groupingBy { it.card }.eachCount() == expected) { "The share-price deck inventory is not the approved inventory." }
+        require(shuffledSharePriceDeck.map { it.cardId }.distinct().size == shuffledSharePriceDeck.size) { "Physical card IDs must be unique." }
+        val dealt = shuffledSharePriceDeck.take(state.players.size * 10)
+        val hands = state.players.mapIndexed { index, player ->
+            player.copy(informationCards = dealt.drop(index * 10).take(10).map { OwnedSharePriceCard(it.cardId, it.card, player.id) })
+        }
         return state.copy(
+            players = hands,
+            sharePriceDrawPile = shuffledSharePriceDeck.drop(dealt.size),
+            sharePriceDiscardPile = emptyList(),
             phase = GamePhase.BARGAINING,
             round = 1,
             activePlayerIndex = state.startingPlayerIndex,
@@ -214,6 +229,10 @@ object GameEngine {
     }
 
     /** Begins the review stage after all three Bargain Period rounds are complete. */
+    /** Reveals every player's ten private information cards to the settlement process. */
+    fun beginSettlementCardReview(state: GameState): GameState =
+        beginSettlementCardReview(state, state.players.flatMap { it.informationCards })
+
     fun beginSettlementCardReview(state: GameState, revealedCards: List<OwnedSharePriceCard>): GameState {
         require(state.phase == GamePhase.SETTLEMENT && state.round == 3) {
             "Card review begins after all three rounds during settlement."
@@ -222,7 +241,19 @@ object GameEngine {
         require(revealedCards.all { card -> state.players.any { it.id == card.ownerId } }) {
             "Every revealed card must belong to a game player."
         }
-        return state.copy(settlementCardReview = SettlementCardReview(revealedCards))
+        val handCards = state.players.flatMap { it.informationCards }
+        if (handCards.isNotEmpty()) {
+            require(revealedCards.map { it.cardId }.toSet() == handCards.map { it.cardId }.toSet()) {
+                "Settlement must reveal exactly the cards dealt to players this period."
+            }
+        }
+        val players = state.players.map { it.copy(informationCards = emptyList()) }
+        val newlyDiscarded = revealedCards.map { SharePriceCardInstance(it.cardId, it.card) }
+        return state.copy(
+            players = players,
+            sharePriceDiscardPile = state.sharePriceDiscardPile + newlyDiscarded,
+            settlementCardReview = SettlementCardReview(revealedCards)
+        )
     }
 
     private fun resolveCompanyCardReview(
@@ -376,10 +407,32 @@ object GameEngine {
      * Starts the next Bargain Period after settlement. A suspended company's
      * price remains tradable at its frozen/restored price for that whole period.
      */
-    fun beginNextBargainPeriod(state: GameState): GameState {
+    fun beginNextBargainPeriod(state: GameState): GameState =
+        beginNextBargainPeriod(
+            state,
+            (state.sharePriceDrawPile + state.sharePriceDiscardPile).shuffled()
+        )
+
+    /** Starts the next period using a shuffled permutation supplied by the session layer. */
+    fun beginNextBargainPeriod(
+        state: GameState,
+        shuffledSharePriceDeck: List<SharePriceCardInstance>
+    ): GameState {
         require(state.phase == GamePhase.SETTLEMENT) { "The previous period must be settled first." }
         require(state.bargainPeriod < state.configuredBargainPeriods) { "The configured game is complete." }
         val nextPeriod = state.bargainPeriod + 1
+        val availableCards = state.sharePriceDrawPile + state.sharePriceDiscardPile
+        require(shuffledSharePriceDeck.map { it.cardId }.toSet() == availableCards.map { it.cardId }.toSet() &&
+            shuffledSharePriceDeck.size == availableCards.size) {
+            "Next-period deck must contain every undealt and discarded physical card exactly once."
+        }
+        val dealt = shuffledSharePriceDeck.take(state.players.size * 10)
+        require(dealt.size == state.players.size * 10) { "Not enough information cards to deal every player." }
+        val playersWithCards = state.players.mapIndexed { index, player ->
+            player.copy(informationCards = dealt.drop(index * 10).take(10).map {
+                OwnedSharePriceCard(it.cardId, it.card, player.id)
+            })
+        }
         val nextStartingPlayer = (state.startingPlayerIndex + 1) % state.players.size
         val market = state.market.mapValues { (_, marketState) ->
             if (marketState.suspendedForPeriod == nextPeriod) marketState
@@ -390,6 +443,9 @@ object GameEngine {
             round = 1,
             startingPlayerIndex = nextStartingPlayer,
             activePlayerIndex = nextStartingPlayer,
+            players = playersWithCards,
+            sharePriceDrawPile = shuffledSharePriceDeck.drop(dealt.size),
+            sharePriceDiscardPile = emptyList(),
             transactionsRemainingByPlayer = state.players.associate { it.id to 1 },
             phase = GamePhase.BARGAINING,
             pendingRightsIssue = null,
