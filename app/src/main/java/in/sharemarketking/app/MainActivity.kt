@@ -142,7 +142,7 @@ private fun ShareMarketKingApp() {
                                 is CommandResult.Rejected -> message = "Action not accepted: ${result.reason}"
                             }
                         },
-                        onCompany = { selectedCompany = it },
+                        onCompany = { selectedCompany = it; tradeType = "BUY"; quantityText = "1" },
                         onExit = { screen = "home"; game = null },
                         onBeginReview = {
                             game = GameEngine.beginSettlementCardReview(current)
