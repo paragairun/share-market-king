@@ -367,8 +367,7 @@ object GameEngine {
                     suspendedForNextPeriod = marketState.suspendedForPeriod == state.bargainPeriod + 1
                 )
             },
-            currencyCardNetPercentage = currencyCards.sumOf { it.percentage },
-            playerCashAfterSettlement = state.players.associate { it.id to it.cash }
+            currencyCardNetPercentage = currencyCards.sumOf { it.percentage }
         )
         return state.copy(marketHistory = state.marketHistory + entry)
     }
