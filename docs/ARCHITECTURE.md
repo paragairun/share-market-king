@@ -40,7 +40,7 @@ Save/resume must include cash, holdings, market prices, insolvency, decks and ca
 
 ## Player-scoped visibility boundary
 
-`GameState` is the authoritative internal state and must never be serialized wholesale to an online client or exposed to the room host. Use `GameEngine.viewForPlayer(state, viewerId)` to create a `PlayerGameView`. It includes public company/market data and player identities, but only the requesting player's portfolio, special-card counts, private information cards, and transaction history. Draw/discard piles and other players' private data are excluded. Online transport and persistence adapters must preserve this boundary.
+`GameState` is the authoritative internal state and must never be serialized wholesale to an online client or exposed to the room host. Use `GameEngine.viewForPlayer(state, viewerId)` to create a `PlayerGameView`. It includes public company/market data and player identities, but only the requesting player's portfolio, ten-card mixed hand, special-card counts and transaction history. Draw/discard piles and other players' private data are excluded. Online transport and persistence adapters must preserve this boundary.
 
 
 ## Combined physical card deck
