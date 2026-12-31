@@ -144,6 +144,9 @@ private fun ShareMarketKingApp() {
                         },
                         onCompany = { selectedCompany = it },
                         onExit = { screen = "home"; game = null },
+                        onBeginReview = {
+                            game = GameEngine.beginSettlementCardReview(current)
+                        },
                         onResolveCompanyReview = { command ->
                             when (val result = GameEngine.apply(current, command)) {
                                 is CommandResult.Accepted -> game = result.state
@@ -239,6 +242,7 @@ private fun ShareMarketKingApp() {
 @Composable
 private fun SettlementScreen(
     state: GameState,
+    onBeginReview: () -> Unit,
     onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
     onApplyReviewedMovements: () -> Unit,
     onResolveCurrencyCards: () -> Unit,
@@ -251,7 +255,9 @@ private fun SettlementScreen(
         Text("SETTLEMENT", color = Navy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
         Text("Complete each stage in the approved order.", color = Color.Gray)
         when {
-            review == null -> Text("Revealing information cards…")
+            review == null -> Button(onClick = onBeginReview, modifier = Modifier.fillMaxWidth()) {
+                Text("Reveal information cards and begin review")
+            }
             !review.completedCompanies.containsAll(Company.entries) -> {
                 val company = Company.entries.first { it !in review.completedCompanies }
                 val leadership = GameEngine.leadership(state, company)
@@ -484,6 +490,7 @@ private fun TradingScreen(
     onPass: () -> Unit,
     onCompany: (Company) -> Unit,
     onExit: () -> Unit,
+    onBeginReview: () -> Unit,
     onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
     onApplyReviewedMovements: () -> Unit,
     onResolveCurrencyCards: () -> Unit,
@@ -617,7 +624,7 @@ private fun TradingScreen(
                 Text("Pass this transaction")
             }
             GamePhase.SETTLEMENT -> SettlementScreen(
-                state, onResolveCompanyReview, onApplyReviewedMovements,
+                state, onBeginReview, onResolveCompanyReview, onApplyReviewedMovements,
                 onResolveCurrencyCards, onPlayShareSuspended,
                 onFinishSettlementEffects, onNextPeriod
             )
