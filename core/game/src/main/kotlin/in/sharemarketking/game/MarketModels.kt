@@ -3,6 +3,13 @@ package in.sharemarketking.game
 @JvmInline
 value class PlayerId(val value: String)
 
+enum class SpecialCardType {
+    LOAN_STOCK_MATURED,
+    RIGHTS_ISSUE,
+    DEBENTURE,
+    SHARE_SUSPENDED
+}
+
 data class CompanyMarketState(
     val price: Int,
     val isInsolvent: Boolean = false,
@@ -23,16 +30,19 @@ data class CompanyMarketState(
 data class PlayerState(
     val id: PlayerId,
     val cash: Int = Company.PLAYER_STARTING_CASH,
-    val holdings: Map<Company, Int> = Company.entries.associateWith { 0 }
+    val holdings: Map<Company, Int> = Company.entries.associateWith { 0 },
+    val specialCards: Map<SpecialCardType, Int> = emptyMap()
 ) {
     init {
         require(cash >= 0) { "Player cash cannot be negative." }
         require(holdings.values.all { it in 0..Company.MAX_SHARES_PER_PLAYER_PER_COMPANY }) {
             "Each company holding must be between 0 and the approved 200-share limit."
         }
+        require(specialCards.values.all { it >= 0 }) { "Card counts cannot be negative." }
     }
 
     fun sharesIn(company: Company): Int = holdings[company] ?: 0
+    fun cardsOf(type: SpecialCardType): Int = specialCards[type] ?: 0
 }
 
 enum class GamePhase {
@@ -45,7 +55,9 @@ enum class GamePhase {
 enum class TransactionType {
     BUY,
     SELL,
-    PASS
+    PASS,
+    LOAN_STOCK_MATURED,
+    DEBENTURE
 }
 
 /** An immutable, ordered record of one successfully consumed transaction. */
@@ -67,15 +79,15 @@ data class TransactionRecord(
         require(round in 1..3)
         require(quantity >= 0)
         require(pricePerShare >= 0)
-        require((type == TransactionType.PASS) == (company == null))
+        require(type !in setOf(TransactionType.BUY, TransactionType.SELL, TransactionType.DEBENTURE) || company != null)
+        require(type !in setOf(TransactionType.PASS, TransactionType.LOAN_STOCK_MATURED) || company == null)
         require(type != TransactionType.PASS || (quantity == 0 && pricePerShare == 0 && cashDelta == 0))
-        require(type == TransactionType.PASS || quantity > 0)
+        require(type != TransactionType.LOAN_STOCK_MATURED || (quantity == 0 && pricePerShare == 0 && cashDelta == Company.LOAN_STOCK_MATURED_CREDIT))
+        require(type !in setOf(TransactionType.BUY, TransactionType.SELL, TransactionType.DEBENTURE) || quantity > 0)
     }
 }
 
-/**
- * Immutable snapshot. Later engine operations will be the only way to transition this state.
- */
+/** Immutable authoritative snapshot for all game modes. */
 data class GameState(
     val players: List<PlayerState>,
     val market: Map<Company, CompanyMarketState> =
@@ -99,6 +111,7 @@ data class GameState(
             "Game length must be between 3 and 15 Bargain Periods."
         }
         require(round in 1..3)
+        require(bargainPeriod in 1..configuredBargainPeriods)
         require(startingPlayerIndex in players.indices)
         require(activePlayerIndex in players.indices)
         require(transactionHistory.map { it.id } == transactionHistory.map { it.id }.sorted()) {
