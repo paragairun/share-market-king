@@ -99,11 +99,6 @@ class HostSession(initialState: GameState) {
 
     private fun cache(envelope: ClientCommandEnvelope, reply: SessionReply): SessionReply {
         processedCommands[envelope.commandId] = envelope to reply
-        // Keep memory bounded for long-running rooms. Old retries are still rejected
-        // by revision-aware clients after their idempotency window has elapsed.
-        while (processedCommands.size > 2_000) {
-            processedCommands.remove(processedCommands.keys.first())
-        }
         return reply
     }
 }
