@@ -82,6 +82,7 @@ private fun ShareMarketKingApp() {
     var tradeType by remember { mutableStateOf("BUY") }
     var quantityText by remember { mutableStateOf("1") }
     var message by remember { mutableStateOf<String?>(null) }
+    var transactionConfirmation by remember { mutableStateOf<String?>(null) }
 
     fun prepareAcceptedState(candidate: GameState): GameState =
         if (candidate.phase == GamePhase.SETTLEMENT && candidate.settlementCardReview == null) {
@@ -245,7 +246,23 @@ private fun ShareMarketKingApp() {
                         is CommandResult.Accepted -> {
                             val prepared = prepareAcceptedState(result.state)
                             game = prepared
-                            message = "${tradeType} confirmed: ${quantity} ${company.displayName}"
+                            val confirmedUnitPrice = if (tradeType == "RIGHTS ISSUE") Company.RIGHTS_ISSUE_PRICE
+                                else state.market.getValue(company).price
+                            val confirmedTotal = quantity * confirmedUnitPrice
+                            transactionConfirmation = buildString {
+                                append(company.displayName)
+                                append("\n")
+                                append(tradeType)
+                                append(" confirmed")
+                                append("\nQuantity: ")
+                                append(quantity)
+                                append(" shares")
+                                append("\nPrice per share: ₹")
+                                append(confirmedUnitPrice)
+                                append("\nTotal: ₹")
+                                append(confirmedTotal)
+                            }
+                            message = null
                             selectedCompany = null
                             if (prepared.phase == GamePhase.BARGAINING &&
                                 (prepared.activePlayerIndex != state.activePlayerIndex ||
@@ -256,6 +273,17 @@ private fun ShareMarketKingApp() {
                 }) { Text("Confirm $tradeType") }
             },
             dismissButton = { TextButton(onClick = { selectedCompany = null }) { Text("Cancel") } }
+        )
+    }
+    val confirmedTrade = transactionConfirmation
+    if (confirmedTrade != null) {
+        AlertDialog(
+            onDismissRequest = { transactionConfirmation = null },
+            title = { Text("Transaction successful", fontWeight = FontWeight.Bold) },
+            text = { Text(confirmedTrade) },
+            confirmButton = {
+                TextButton(onClick = { transactionConfirmation = null }) { Text("Done") }
+            }
         )
     }
 }
