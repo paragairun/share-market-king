@@ -135,4 +135,81 @@ class GameEngineTest {
         val result = assertIs<CommandResult.Rejected>(GameEngine.apply(game(), GameCommand.RedeemDebenture(Company.IDEA)))
         assertEquals(RejectionReason.SPECIAL_CARD_NOT_HELD, result.reason)
     }
+
+    @Test
+    fun `rights issue gives cardholder priority then offers pending players in order`() {
+        val initial = game().copy(
+            players = listOf(
+                PlayerState(PlayerId("p1"), cash = 500,
+                    holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
+                    specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
+                PlayerState(PlayerId("p2"), cash = 500,
+                    holdings = Company.entries.associateWith { if (it == Company.IDEA) 8 else 0 }),
+                PlayerState(PlayerId("p3"), cash = 500,
+                    holdings = Company.entries.associateWith { if (it == Company.IDEA) 6 else 0 })
+            )
+        )
+        var state = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
+        ).state
+        assertEquals(PlayerId("p2"), state.players[state.activePlayerIndex].id)
+        assertEquals(10, state.players[0].sharesIn(Company.IDEA))
+        assertEquals(450, state.players[0].cash)
+        assertEquals(0, state.players[0].cardsOf(SpecialCardType.RIGHTS_ISSUE))
+        assertEquals(listOf(PlayerId("p2"), PlayerId("p3")), state.pendingRightsIssue?.eligiblePlayerIds)
+
+        state = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(state, GameCommand.ResolveRightsIssue(4))
+        ).state
+        assertEquals(12, state.players[1].sharesIn(Company.IDEA))
+        assertEquals(460, state.players[1].cash)
+        assertEquals(0, state.transactionsRemainingByPlayer[PlayerId("p2")])
+
+        state = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(state, GameCommand.ResolveRightsIssue(null))
+        ).state
+        assertEquals(1, state.transactionsRemainingByPlayer[PlayerId("p3")])
+        assertEquals(6, state.players[2].sharesIn(Company.IDEA))
+        state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state
+        assertEquals(null, state.pendingRightsIssue)
+        assertEquals(2, state.round)
+    }
+
+    @Test
+    fun `rights issue does not offer players whose turns have already passed`() {
+        var state = game().copy(
+            players = listOf(
+                PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 8 else 0 }),
+                PlayerState(PlayerId("p2"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
+                    specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
+                PlayerState(PlayerId("p3"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 6 else 0 })
+            )
+        )
+        state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state
+        state = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(state, GameCommand.PlayRightsIssue(Company.IDEA, 5))
+        ).state
+        assertEquals(listOf(PlayerId("p3")), state.pendingRightsIssue?.eligiblePlayerIds)
+    }
+
+    @Test
+    fun `rights issue offer must be resolved before regular transaction`() {
+        val initial = game().copy(
+            players = listOf(
+                PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
+                    specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
+                PlayerState(PlayerId("p2"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 8 else 0 }),
+                PlayerState(PlayerId("p3"))
+            )
+        )
+        val afterPlay = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
+        ).state
+        val rejected = assertIs<CommandResult.Rejected>(
+            GameEngine.apply(afterPlay, GameCommand.Pass)
+        )
+        assertEquals(RejectionReason.RIGHTS_ISSUE_RESPONSE_REQUIRED, rejected.reason)
+        assertEquals(1, afterPlay.transactionsRemainingByPlayer[PlayerId("p2")])
+    }
+
 }
