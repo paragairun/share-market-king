@@ -110,6 +110,7 @@ private fun ShareMarketKingApp() {
     }
     var playerCount by remember { mutableIntStateOf(2) }
     var periodCount by remember { mutableIntStateOf(9) }
+    var playerNames by remember { mutableStateOf((1..10).map { "Player $it" }) }
     LaunchedEffect(game) { persistGame(context, game) }
     var selectedCompany by remember { mutableStateOf<Company?>(null) }
     var tradeType by remember { mutableStateOf("BUY") }
@@ -134,12 +135,16 @@ private fun ShareMarketKingApp() {
             "setup" -> SetupScreen(
                 playerCount = playerCount,
                 periodCount = periodCount,
+                playerNames = playerNames,
+                onPlayerNameChange = { index, name ->
+                    playerNames = playerNames.toMutableList().also { it[index] = name }
+                },
                 onPlayersChange = { playerCount = it },
                 onPeriodsChange = { periodCount = it },
                 onBack = { screen = "home" },
                 onStart = {
                     val players = (1..playerCount).map { number ->
-                        PlayerState(PlayerId("player_$number"))
+                        PlayerState(PlayerId("player_$number"), displayName = playerNames[number - 1].trim().ifBlank { "Player $number" })
                     }
                     game = GameEngine.startGame(
                         GameState(players = players, configuredBargainPeriods = periodCount),
@@ -154,7 +159,7 @@ private fun ShareMarketKingApp() {
                 if (current != null) {
                     val nextPlayer = current.players[current.activePlayerIndex]
                     HandoverScreen(
-                        playerLabel = nextPlayer.id.value.replace("_", " ").replaceFirstChar { it.uppercase() },
+                        playerLabel = nextPlayer.displayName,
                         period = current.bargainPeriod,
                         round = current.round,
                         onReady = { screen = "game" }
@@ -358,10 +363,10 @@ private fun SettlementScreen(
                         if (cards.isEmpty()) Text("No price cards for this company.")
                         cards.forEach { card ->
                             val movementLabel = if (card.card.movement >= 0) "+₹" + card.card.movement else "−₹" + -card.card.movement
-                            Text(movementLabel + "  •  " + card.ownerId.value.replace("_", " "))
+                            Text(movementLabel + "  •  " + (state.players.firstOrNull { it.id == card.ownerId }?.displayName ?: card.ownerId.value))
                         }
                         if (leadership.director != null) {
-                            Text("Director: " + leadership.director.value, color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text("Director: " + (state.players.firstOrNull { it.id == leadership.director }?.displayName ?: leadership.director.value), color = Navy, fontWeight = FontWeight.SemiBold)
                             Text("Choose one card from the Director's own hand to remove.")
                             OutlinedButton(onClick = { directorSelection = null }) {
                                 Text(if (directorSelection == null) "Director: no removal" else "Clear Director selection")
@@ -374,7 +379,7 @@ private fun SettlementScreen(
                             }
                         }
                         if (leadership.chairman != null) {
-                            Text("Chairman: " + leadership.chairman.value, color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text("Chairman: " + (state.players.firstOrNull { it.id == leadership.chairman }?.displayName ?: leadership.chairman.value), color = Navy, fontWeight = FontWeight.SemiBold)
                             Text("Chairman has final authority and may replace the Director's choice.")
                             OutlinedButton(onClick = { chairmanSelection = null }) {
                                 Text(if (chairmanSelection == null) "Chairman: keep Director's choice" else "Clear Chairman override")
@@ -425,7 +430,7 @@ private fun SettlementScreen(
                         Text("Use any Share Suspended cards now, after all transactions and currency settlement.")
                         if (state.bargainPeriod < state.configuredBargainPeriods) {
                             state.players.filter { it.cardsOf(SpecialCardType.SHARE_SUSPENDED) > 0 }.forEach { holder ->
-                                Text(holder.id.value.replace("_", " ") + " — " + holder.cardsOf(SpecialCardType.SHARE_SUSPENDED) + " card(s)")
+                                Text(holder.displayName + " — " + holder.cardsOf(SpecialCardType.SHARE_SUSPENDED) + " card(s)")
                                 Company.entries.filter { it !in state.shareSuspendedCompanies }.forEach { company ->
                                     OutlinedButton(
                                         onClick = { onPlayShareSuspended(holder.id, company) },
@@ -524,6 +529,8 @@ private fun HomeScreen(
 private fun SetupScreen(
     playerCount: Int,
     periodCount: Int,
+    playerNames: List<String>,
+    onPlayerNameChange: (Int, String) -> Unit,
     onPlayersChange: (Int) -> Unit,
     onPeriodsChange: (Int) -> Unit,
     onBack: () -> Unit,
@@ -537,6 +544,16 @@ private fun SetupScreen(
         Text("Pass & Play", color = Green, style = MaterialTheme.typography.titleMedium)
         SetupStepper("Players", playerCount, "2", "10", { onPlayersChange((playerCount - 1).coerceAtLeast(2)) }, { onPlayersChange((playerCount + 1).coerceAtMost(10)) })
         SetupStepper("Bargain Periods", periodCount, "3", "15", { onPeriodsChange((periodCount - 1).coerceAtLeast(3)) }, { onPeriodsChange((periodCount + 1).coerceAtMost(15)) })
+        Text("Player names", color = Navy, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        (0 until playerCount).forEach { index ->
+            OutlinedTextField(
+                value = playerNames[index],
+                onValueChange = { onPlayerNameChange(index, it.take(24)) },
+                label = { Text("Player " + (index + 1)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Starting conditions", fontWeight = FontWeight.Bold, color = Navy)
@@ -613,7 +630,7 @@ private fun TradingScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("CURRENT TURN", color = Color(0xFFB9C9DA), style = MaterialTheme.typography.labelMedium)
-                Text(player.id.value.replace("_", " ").replaceFirstChar { it.uppercase() }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(player.displayName, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Cash  ₹${player.cash}", color = Color.White)
                 Text("One transaction available", color = Color(0xFFB9C9DA))
             }
@@ -814,7 +831,7 @@ private fun TradingScreen(
                             finalPlayer.sharesIn(company) * state.market.getValue(company).price
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(finalPlayer.id.value.replace("_", " ").replaceFirstChar { it.uppercase() })
+                            Text(finalPlayer.displayName)
                             Text("₹" + wealth, color = Green, fontWeight = FontWeight.Bold)
                         }
                     }
