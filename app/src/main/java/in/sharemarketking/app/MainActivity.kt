@@ -868,41 +868,6 @@ private fun TradingScreen(
     val wealth = player.cash + portfolioValue
     val trading = state.phase == GamePhase.BARGAINING
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFFF4E9), Color(0xFFEAF4FF), Color(0xFFF5EDFF)))).verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF182C58), Color(0xFF472A72), Color(0xFF0C5B69)))).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("SHARE MARKET", color = Color(0xFFFFD166), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text("KING", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text("RULE THE MARKET", color = Color(0xFF71F2B4), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                    }
-                    Image(painter = painterResource(R.drawable.market_hero), contentDescription = "Rising stock market illustration", modifier = Modifier.size(104.dp))
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("BARGAIN PERIOD", color = Color(0xFF9FB3CC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(state.bargainPeriod.toString() + " / " + state.configuredBargainPeriods, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text("ROUND " + state.round + " OF 3", color = Color(0xFF62D99A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF243D68)).padding(13.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("CURRENT PLAYER", color = Color(0xFF91A8C5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text(player.displayName, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(if (trading) "Your move. Make it count." else "Settlement in progress", color = Color(0xFFB7C7D9), fontSize = 11.sp)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("CASH", color = Color(0xFF91A8C5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text("₹" + player.cash, color = Color(0xFF72E2A5), fontSize = 24.sp, fontWeight = FontWeight.Black)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                MetricTile("PORTFOLIO", "₹" + portfolioValue, Modifier.weight(1f), Color(0xFF2764B5))
-                MetricTile("TOTAL WEALTH", "₹" + wealth, Modifier.weight(1f), Color(0xFF159B70))
-                MetricTile("SHARES", Company.entries.sumOf { player.sharesIn(it) }.toString(), Modifier.weight(1f), Color(0xFF8751C8))
-            }
-        }
-
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
@@ -1014,6 +979,40 @@ private fun TradingScreen(
                         Text("✕ Insolvent stocks cannot be traded.", color = Color(0xFFE94B5B), fontSize = 8.sp)
                     }
                 }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF182C58), Color(0xFF472A72), Color(0xFF0C5B69)))).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("SHARE MARKET", color = Color(0xFFFFD166), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text("KING", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("RULE THE MARKET", color = Color(0xFF71F2B4), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("BARGAIN PERIOD", color = Color(0xFF9FB3CC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(state.bargainPeriod.toString() + " / " + state.configuredBargainPeriods, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text("ROUND " + state.round + " OF 3", color = Color(0xFF62D99A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF243D68)).padding(13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("CURRENT PLAYER", color = Color(0xFF91A8C5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(player.displayName, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(if (trading) "Your move. Make it count." else "Settlement in progress", color = Color(0xFFB7C7D9), fontSize = 11.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("CASH", color = Color(0xFF91A8C5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("₹" + player.cash, color = Color(0xFF72E2A5), fontSize = 24.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MetricTile("PORTFOLIO", "₹" + portfolioValue, Modifier.weight(1f), Color(0xFF2764B5))
+                MetricTile("TOTAL WEALTH", "₹" + wealth, Modifier.weight(1f), Color(0xFF159B70))
+                MetricTile("SHARES", Company.entries.sumOf { player.sharesIn(it) }.toString(), Modifier.weight(1f), Color(0xFF8751C8))
             }
         }
 
