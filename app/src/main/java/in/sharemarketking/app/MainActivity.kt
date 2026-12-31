@@ -48,11 +48,14 @@ import in.sharemarketking.game.GamePhase
 import in.sharemarketking.game.GameState
 import in.sharemarketking.game.PlayerId
 import in.sharemarketking.game.PlayerState
+import in.sharemarketking.game.TransactionType
 
 private val Navy = Color(0xFF14243A)
 private val Green = Color(0xFF16834A)
 private val Red = Color(0xFFC43D42)
 private val Page = Color(0xFFF4F6F8)
+private val inShareMarketBuy = TransactionType.BUY
+private val inShareMarketSell = TransactionType.SELL
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -276,6 +279,22 @@ private fun TradingScreen(
                 Text("One transaction available", color = Color(0xFFB9C9DA))
             }
         }
+        val portfolioValue = Company.entries.sumOf { company ->
+            player.sharesIn(company) * state.market.getValue(company).price
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("YOUR PORTFOLIO", color = Navy, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Shares value")
+                    Text("₹$portfolioValue", fontWeight = FontWeight.SemiBold)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Total wealth")
+                    Text("₹${player.cash + portfolioValue}", color = Green, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         Text("Trading floor", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
         Company.entries.forEach { company ->
             val market = state.market.getValue(company)
@@ -302,6 +321,31 @@ private fun TradingScreen(
                             color = if (market.isInsolvent) Red else if (movement > 0) Green else if (movement < 0) Red else Color.Gray,
                             style = MaterialTheme.typography.labelMedium
                         )
+                    }
+                }
+            }
+        }
+        Text("Your transaction history", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
+        val personalHistory = state.transactionHistory.filter { it.playerId == player.id }.takeLast(5).asReversed()
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (personalHistory.isEmpty()) {
+                    Text("Your completed transactions will appear here.", color = Color.Gray)
+                } else {
+                    personalHistory.forEach { transaction ->
+                        val description = when (transaction.type) {
+                            inShareMarketBuy -> "Bought ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
+                            inShareMarketSell -> "Sold ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
+                            else -> transaction.type.name.replace('_', ' ')
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(description, color = Navy, fontWeight = FontWeight.Medium)
+                                Text("Period ${transaction.bargainPeriod} • Round ${transaction.round}", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(if (transaction.cashDelta >= 0) "+₹${transaction.cashDelta}" else "−₹${-transaction.cashDelta}",
+                                color = if (transaction.cashDelta >= 0) Green else Red)
+                        }
                     }
                 }
             }
