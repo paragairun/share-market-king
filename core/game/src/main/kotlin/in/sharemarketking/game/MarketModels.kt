@@ -13,10 +13,13 @@ enum class SpecialCardType {
 data class CompanyMarketState(
     val price: Int,
     val isInsolvent: Boolean = false,
-    val latestMovement: Int? = null
+    val latestMovement: Int? = null,
+    /** Bargain Period in which normal share-price movement is suppressed; null otherwise. */
+    val suspendedForPeriod: Int? = null
 ) {
     init {
         require(price >= 0) { "A company price cannot be negative." }
+        require(suspendedForPeriod == null || suspendedForPeriod > 0)
         require(!isInsolvent || price == 0) {
             "An insolvent company must have a market price of ₹0."
         }
@@ -119,7 +122,9 @@ data class GameState(
     val transactionHistory: List<TransactionRecord> = emptyList(),
     val phase: GamePhase = GamePhase.SETUP,
     val configuredBargainPeriods: Int = 9,
-    val pendingRightsIssue: PendingRightsIssue? = null
+    val pendingRightsIssue: PendingRightsIssue? = null,
+    /** Companies already assigned a Share Suspended card for the next Bargain Period. */
+    val shareSuspendedCompanies: Set<Company> = emptySet()
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
