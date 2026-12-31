@@ -143,6 +143,19 @@ class PrivateInformationCardsTest {
             ).distinct().size)
     }
 
+
+    @Test
+    fun `next period rejects altered physical card contents`() {
+        val state = fullySettled(GameEngine.startGame(setup()))
+        val available = GameEngine.sharePriceCardsAvailableForNextPeriod(state)
+        val altered = available.toMutableList()
+        val original = altered.first()
+        altered[0] = original.copy(card = original.card.copy(movement = -original.card.movement))
+        assertFailsWith<IllegalArgumentException> {
+            GameEngine.beginNextBargainPeriod(state, altered)
+        }
+    }
+
     @Test
     fun `next period rejects a deck that omits or duplicates a physical card`() {
         val state = fullySettled(GameEngine.startGame(setup()))
