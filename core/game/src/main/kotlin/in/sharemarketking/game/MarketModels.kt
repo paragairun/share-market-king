@@ -45,6 +45,23 @@ data class PlayerState(
     fun cardsOf(type: SpecialCardType): Int = specialCards[type] ?: 0
 }
 
+data class PendingRightsIssue(
+    val company: Company,
+    val cardholderId: PlayerId,
+    /** Players whose turns were still pending when the cardholder played it, in clockwise order. */
+    val eligiblePlayerIds: List<PlayerId>,
+    val resolvedPlayerIds: Set<PlayerId> = emptySet()
+) {
+    init {
+        require(eligiblePlayerIds.distinct().size == eligiblePlayerIds.size)
+        require(cardholderId !in eligiblePlayerIds)
+        require(resolvedPlayerIds.all { it in eligiblePlayerIds })
+    }
+
+    fun isOfferPending(playerId: PlayerId): Boolean =
+        playerId in eligiblePlayerIds && playerId !in resolvedPlayerIds
+}
+
 enum class GamePhase {
     SETUP,
     BARGAINING,
@@ -120,7 +137,7 @@ data class GameState(
         require(transactionHistory.map { it.id }.distinct().size == transactionHistory.size) {
             "Transaction IDs must be unique."
         }
-        require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
+        require(pendingRightsIssue == null || players.any { it.id == pendingRightsIssue.cardholderId })\n        require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })\n        require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
             "Every transaction must belong to a player in this game."
         }
     }
