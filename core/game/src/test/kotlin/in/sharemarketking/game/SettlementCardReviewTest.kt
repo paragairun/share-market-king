@@ -11,7 +11,7 @@ class SettlementCardReviewTest {
             PlayerState(PlayerId("director"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 80 else 0 }),
             PlayerState(PlayerId("other"))
         )
-        return GameEngine.startGame(GameState(players = players)).copy(phase = GamePhase.SETTLEMENT)
+        return GameEngine.startGame(GameState(players = players)).copy(phase = GamePhase.SETTLEMENT, round = 3)
     }
 
     private fun card(id: String, owner: String, movement: Int) = OwnedSharePriceCard(
@@ -28,6 +28,7 @@ class SettlementCardReviewTest {
         state = assertIs<CommandResult.Accepted>(GameEngine.apply(state,
             GameCommand.ResolveCompanyCardReview(Company.IDEA, "d-own", "p-other")
         )).state
+        assertEquals(listOf("d-own", "p-other", "c-own"), GameEngine.cardsForCompanyReview(state, Company.IDEA).map { it.cardId }.let { ids -> ids })
         assertEquals("p-other", state.settlementCardReview?.removals?.get(Company.IDEA)?.cardId)
         assertEquals(true, state.settlementCardReview?.removals?.get(Company.IDEA)?.chairmanOverride)
     }
