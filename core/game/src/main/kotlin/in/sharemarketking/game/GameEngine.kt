@@ -38,6 +38,8 @@ object GameEngine {
         val record: TransactionRecord
 
         when (command) {
+            is GameCommand.ResolveRightsIssue -> return rejected(RejectionReason.NO_RIGHTS_ISSUE_OFFER)
+
             is GameCommand.Buy -> {
                 if (command.quantity <= 0) return rejected(RejectionReason.INVALID_QUANTITY)
                 val marketState = state.market[command.company]
