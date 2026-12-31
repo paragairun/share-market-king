@@ -223,14 +223,14 @@ object GameEngine {
             state.specialSettlementEffectsResolved) {
             return rejected(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS)
         }
+        if (company in state.shareSuspendedCompanies) {
+            return rejected(RejectionReason.COMPANY_ALREADY_SUSPENDED)
+        }
         val playerIndex = state.players.indexOfFirst { it.id == playerId }
         if (playerIndex < 0) return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
         val player = state.players[playerIndex]
         if (player.cardsOf(SpecialCardType.SHARE_SUSPENDED) <= 0) {
             return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
-        }
-        if (company in state.shareSuspendedCompanies) {
-            return rejected(RejectionReason.COMPANY_ALREADY_SUSPENDED)
         }
         val current = state.market[company] ?: return rejected(RejectionReason.COMPANY_INSOLVENT)
         val nextPeriod = state.bargainPeriod + 1
