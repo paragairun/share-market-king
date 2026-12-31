@@ -242,7 +242,7 @@ class GameEngineTest {
 
     @Test
     fun `Share Suspended restores insolvent company to opening price for next period`() {
-        val initial = GameState(
+        val initial = GameEngine.startGame(GameState(
             players = listOf(
                 PlayerState(PlayerId("p1"), specialCards = mapOf(SpecialCardType.SHARE_SUSPENDED to 1)),
                 PlayerState(PlayerId("p2"))
@@ -250,9 +250,8 @@ class GameEngineTest {
             market = Company.entries.associateWith {
                 if (it == Company.IDEA) CompanyMarketState(0, isInsolvent = true)
                 else CompanyMarketState.initial(it)
-            },
-            phase = GamePhase.SETTLEMENT
-        )
+            }
+        )).copy(phase = GamePhase.SETTLEMENT)
         val played = assertIs<CommandResult.Accepted>(
             GameEngine.apply(initial, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
         ).state
