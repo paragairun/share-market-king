@@ -153,7 +153,7 @@ class GameEngineTest {
             GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
         ).state
         assertEquals(PlayerId("p2"), state.players[state.activePlayerIndex].id)
-        assertEquals(10, state.players[0].sharesIn(Company.IDEA))
+        assertEquals(15, state.players[0].sharesIn(Company.IDEA))
         assertEquals(450, state.players[0].cash)
         assertEquals(0, state.players[0].cardsOf(SpecialCardType.RIGHTS_ISSUE))
         assertEquals(listOf(PlayerId("p2"), PlayerId("p3")), state.pendingRightsIssue?.eligiblePlayerIds)
