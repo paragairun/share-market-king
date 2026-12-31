@@ -9,6 +9,12 @@ sealed interface GameCommand {
     data class ResolveRightsIssue(val quantity: Int?) : GameCommand
 
     data class RedeemDebenture(val company: Company) : GameCommand
+    /** Director proposes a removal from their own revealed hand; Chairman may override with any card. */
+    data class ResolveCompanyCardReview(
+        val company: Company,
+        val directorRemovalCardId: String?,
+        val chairmanRemovalCardId: String?
+    ) : GameCommand
     /** Played after all three rounds; does not consume a trading transaction. */
     data class PlayShareSuspended(val playerId: PlayerId, val company: Company) : GameCommand
     data object Pass : GameCommand
@@ -32,5 +38,9 @@ enum class RejectionReason {
     NO_RIGHTS_ISSUE_OFFER,
     INVALID_RIGHTS_ISSUE_QUANTITY,
     SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS,
-    COMPANY_ALREADY_SUSPENDED
+    COMPANY_ALREADY_SUSPENDED,
+    SETTLEMENT_REVIEW_NOT_STARTED,
+    SETTLEMENT_REVIEW_ALREADY_RESOLVED,
+    PLAYER_NOT_AUTHORIZED_FOR_REVIEW,
+    INVALID_CARD_REMOVAL
 }
