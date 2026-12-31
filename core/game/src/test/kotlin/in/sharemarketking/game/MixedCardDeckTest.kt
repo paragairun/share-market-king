@@ -39,6 +39,7 @@ class MixedCardDeckTest {
         val p2 = GameEngine.viewForPlayer(state, PlayerId("p2"))
         assertEquals(10, p1.ownDealtCards.size)
         assertEquals(10, p2.ownDealtCards.size)
+        assertEquals(state, GameStateCodec.decode(GameStateCodec.encode(state)))
         assertTrue(p1.ownDealtCards.all { it.ownerId == PlayerId("p1") })
         assertTrue(p2.ownDealtCards.all { it.ownerId == PlayerId("p2") })
         assertNotEquals(p1.ownDealtCards.map { it.cardId }, p2.ownDealtCards.map { it.cardId })
