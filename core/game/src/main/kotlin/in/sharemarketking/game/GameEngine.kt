@@ -18,6 +18,9 @@ object GameEngine {
         if (command is GameCommand.PlayShareSuspended) {
             return playShareSuspended(state, command.playerId, command.company)
         }
+        if (command is GameCommand.ResolveCompanyCardReview) {
+            return resolveCompanyCardReview(state, command)
+        }
         if (state.phase != GamePhase.BARGAINING) {
             return CommandResult.Rejected(RejectionReason.GAME_NOT_BARGAINING)
         }
@@ -208,6 +211,71 @@ object GameEngine {
                 .thenBy { state.shareRoleThresholds.getValue(company).getValue(it.id).directorReachedAt }
                 .thenBy { state.players.indexOf(it) })?.id
         return CompanyLeadership(chairman, director)
+    }
+
+    /** Begins the review stage after all three Bargain Period rounds are complete. */
+    fun beginSettlementCardReview(state: GameState, revealedCards: List<OwnedSharePriceCard>): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "Card review begins during settlement." }
+        require(state.settlementCardReview == null) { "Settlement card review has already started." }
+        require(revealedCards.all { card -> state.players.any { it.id == card.ownerId } }) {
+            "Every revealed card must belong to a game player."
+        }
+        return state.copy(settlementCardReview = SettlementCardReview(revealedCards))
+    }
+
+    private fun resolveCompanyCardReview(
+        state: GameState,
+        command: GameCommand.ResolveCompanyCardReview
+    ): CommandResult {
+        if (state.phase != GamePhase.SETTLEMENT) return rejected(RejectionReason.GAME_NOT_BARGAINING)
+        val review = state.settlementCardReview ?: return rejected(RejectionReason.SETTLEMENT_REVIEW_NOT_STARTED)
+        if (command.company in review.removals) return rejected(RejectionReason.SETTLEMENT_REVIEW_ALREADY_RESOLVED)
+        val leadership = leadership(state, command.company)
+        val directorId = leadership.director
+        val chairmanId = leadership.chairman
+        if (command.directorRemovalCardId != null && directorId == null) {
+            return rejected(RejectionReason.PLAYER_NOT_AUTHORIZED_FOR_REVIEW)
+        }
+        if (command.chairmanRemovalCardId != null && chairmanId == null) {
+            return rejected(RejectionReason.PLAYER_NOT_AUTHORIZED_FOR_REVIEW)
+        }
+        val directorCard = command.directorRemovalCardId?.let { id ->
+            review.revealedCards.firstOrNull { it.cardId == id && it.card.company == command.company && it.ownerId == directorId }
+        }
+        if (command.directorRemovalCardId != null && directorCard == null) {
+            return rejected(RejectionReason.INVALID_CARD_REMOVAL)
+        }
+        val chairmanCard = command.chairmanRemovalCardId?.let { id ->
+            review.revealedCards.firstOrNull { it.cardId == id && it.card.company == command.company }
+        }
+        if (command.chairmanRemovalCardId != null && chairmanCard == null) {
+            return rejected(RejectionReason.INVALID_CARD_REMOVAL)
+        }
+        val selected = chairmanCard ?: directorCard
+        val removal = selected?.let { card ->
+            CompanyCardRemoval(
+                cardId = card.cardId,
+                removedBy = if (chairmanCard != null) chairmanId!! else directorId!!,
+                chairmanOverride = chairmanCard != null && directorCard != null && chairmanCard.cardId != directorCard.cardId
+            )
+        }
+        return CommandResult.Accepted(state.copy(
+            settlementCardReview = review.copy(
+                removals = if (removal == null) review.removals else review.removals + (command.company to removal)
+            )
+        ))
+    }
+
+    /** Net price movements after all company card-removal decisions are final. */
+    fun reviewedNetMovements(state: GameState): Map<Company, Int> {
+        require(state.phase == GamePhase.SETTLEMENT)
+        val review = requireNotNull(state.settlementCardReview) { "Settlement card review has not started." }
+        return Company.entries.associateWith { company ->
+            review.revealedCards.asSequence()
+                .filter { it.card.company == company }
+                .filterNot { card -> review.removals[company]?.cardId == card.cardId }
+                .sumOf { it.card.movement }
+        }
     }
 
     /**
