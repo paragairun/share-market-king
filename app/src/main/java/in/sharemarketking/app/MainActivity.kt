@@ -937,9 +937,29 @@ private fun TradingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(company.displayName, color = Navy, fontWeight = FontWeight.Bold)
-                        Text("Your holding: $holding shares", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                        Text("All players' holdings", color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+                        state.players.forEach { holder ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    holder.displayName + if (holder.id == player.id) " (you)" else "",
+                                    color = if (holder.id == player.id) Navy else Color.DarkGray,
+                                    fontWeight = if (holder.id == player.id) FontWeight.Bold else FontWeight.Normal,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    "${holder.sharesIn(company)} shares",
+                                    color = if (holder.sharesIn(company) > 0) Navy else Color.Gray,
+                                    fontWeight = if (holder.sharesIn(company) > 0) FontWeight.SemiBold else FontWeight.Normal,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text("₹${market.price}", color = Navy, fontWeight = FontWeight.Bold)
