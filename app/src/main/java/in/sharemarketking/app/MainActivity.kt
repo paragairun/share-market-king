@@ -116,6 +116,7 @@ private fun ShareMarketKingApp() {
     LaunchedEffect(game) { persistGame(context, game) }
     var selectedCompany by remember { mutableStateOf<Company?>(null) }
     var selectedHistoryCompany by remember { mutableStateOf<Company?>(null) }
+    var showMarketHistory by remember { mutableStateOf(false) }
     var tradeType by remember { mutableStateOf("BUY") }
     var quantityText by remember { mutableStateOf("1") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -190,6 +191,7 @@ private fun ShareMarketKingApp() {
                         },
                         onCompany = { selectedCompany = it; tradeType = "BUY"; quantityText = "1" },
                         onHistoryCompany = { selectedHistoryCompany = it },
+                        onMarketHistory = { showMarketHistory = true },
                         onRightsIssueCompany = { company, quantity ->
                             selectedCompany = company
                             tradeType = "RIGHTS ISSUE"
@@ -326,6 +328,13 @@ private fun ShareMarketKingApp() {
             dismissButton = { TextButton(onClick = { selectedCompany = null }) { Text("Cancel") } }
         )
     }
+    if (state != null && showMarketHistory) {
+        MarketHistoryDialog(
+            state = state,
+            onDismiss = { showMarketHistory = false }
+        )
+    }
+
     val historyCompany = selectedHistoryCompany
     if (state != null && historyCompany != null) {
         val marketHistory = state.marketHistory.mapNotNull { entry ->
@@ -665,12 +674,97 @@ private fun SetupStepper(
 }
 
 @Composable
+private fun MarketHistoryDialog(
+    state: GameState,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Shared Market History", color = Navy, fontWeight = FontWeight.Bold)
+                Text(
+                    "Settlement results visible to every player",
+                    color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        },
+        text = {
+            if (state.marketHistory.isEmpty()) {
+                Text("No settlement has been completed yet. Company prices will appear here after the first Bargain Period.")
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().height(420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    state.marketHistory.asReversed().forEach { entry ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF0F7))) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Bargain Period ${entry.bargainPeriod}", color = Navy, fontWeight = FontWeight.Bold)
+                                    val currency = entry.currencyCardNetPercentage
+                                    Text(
+                                        "Currency ${if (currency > 0) "+" else ""}${currency}%",
+                                        color = when {
+                                            currency > 0 -> Green
+                                            currency < 0 -> Red
+                                            else -> Color.Gray
+                                        },
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Company.entries.forEach { company ->
+                                    val result = entry.companies.getValue(company)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(company.displayName, color = Navy, modifier = Modifier.weight(1f))
+                                        Text(
+                                            when {
+                                                result.isInsolvent -> "₹0  •  Insolvent"
+                                                result.suspendedForNextPeriod -> "₹${result.price}  •  Suspended next"
+                                                result.movement > 0 -> "₹${result.price}  •  +₹${result.movement}"
+                                                result.movement < 0 -> "₹${result.price}  •  −₹${-result.movement}"
+                                                else -> "₹${result.price}  •  No change"
+                                            },
+                                            color = when {
+                                                result.isInsolvent || result.movement < 0 -> Red
+                                                result.movement > 0 -> Green
+                                                else -> Navy
+                                            },
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
 private fun TradingScreen(
     state: GameState,
     message: String?,
     onPass: () -> Unit,
     onCompany: (Company) -> Unit,
     onHistoryCompany: (Company) -> Unit,
+    onMarketHistory: () -> Unit,
     onRightsIssueCompany: (Company, Int) -> Unit,
     onExit: () -> Unit,
     onBeginReview: () -> Unit,
@@ -821,7 +915,14 @@ private fun TradingScreen(
                 }
             }
         }
-        Text("Trading floor", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Trading floor", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
+            TextButton(onClick = onMarketHistory) { Text("Market history") }
+        }
         Company.entries.forEach { company ->
             val market = state.market.getValue(company)
             val holding = player.sharesIn(company)
