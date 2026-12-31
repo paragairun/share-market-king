@@ -101,7 +101,7 @@ data class TransactionRecord(
         require(type !in setOf(TransactionType.PASS, TransactionType.LOAN_STOCK_MATURED) || company == null)
         require(type != TransactionType.PASS || (quantity == 0 && pricePerShare == 0 && cashDelta == 0))
         require(type != TransactionType.LOAN_STOCK_MATURED || (quantity == 0 && pricePerShare == 0 && cashDelta == Company.LOAN_STOCK_MATURED_CREDIT))
-        require(type !in setOf(TransactionType.BUY, TransactionType.SELL, TransactionType.DEBENTURE) || quantity > 0)
+        require(type !in setOf(TransactionType.BUY, TransactionType.SELL, TransactionType.DEBENTURE, TransactionType.RIGHTS_ISSUE) || quantity > 0)
     }
 }
 
@@ -118,7 +118,8 @@ data class GameState(
         players.associate { it.id to 1 },
     val transactionHistory: List<TransactionRecord> = emptyList(),
     val phase: GamePhase = GamePhase.SETUP,
-    val configuredBargainPeriods: Int = 9
+    val configuredBargainPeriods: Int = 9,
+    val pendingRightsIssue: PendingRightsIssue? = null
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
@@ -138,7 +139,8 @@ data class GameState(
         require(transactionHistory.map { it.id }.distinct().size == transactionHistory.size) {
             "Transaction IDs must be unique."
         }
-        require(pendingRightsIssue == null || players.any { it.id == pendingRightsIssue.cardholderId })\n        require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })\n        require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
+        require(pendingRightsIssue == null || players.any { it.id == pendingRightsIssue.cardholderId })
+        require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })\n        require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
             "Every transaction must belong to a player in this game."
         }
     }
