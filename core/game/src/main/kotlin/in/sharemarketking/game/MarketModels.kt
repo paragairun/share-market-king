@@ -73,6 +73,7 @@ enum class TransactionType {
     BUY,
     SELL,
     PASS,
+    RIGHTS_ISSUE,
     LOAN_STOCK_MATURED,
     DEBENTURE
 }
@@ -96,7 +97,7 @@ data class TransactionRecord(
         require(round in 1..3)
         require(quantity >= 0)
         require(pricePerShare >= 0)
-        require(type !in setOf(TransactionType.BUY, TransactionType.SELL, TransactionType.DEBENTURE) || company != null)
+        require(type !in setOf(TransactionType.BUY, TransactionType.SELL, TransactionType.DEBENTURE, TransactionType.RIGHTS_ISSUE) || company != null)
         require(type !in setOf(TransactionType.PASS, TransactionType.LOAN_STOCK_MATURED) || company == null)
         require(type != TransactionType.PASS || (quantity == 0 && pricePerShare == 0 && cashDelta == 0))
         require(type != TransactionType.LOAN_STOCK_MATURED || (quantity == 0 && pricePerShare == 0 && cashDelta == Company.LOAN_STOCK_MATURED_CREDIT))
