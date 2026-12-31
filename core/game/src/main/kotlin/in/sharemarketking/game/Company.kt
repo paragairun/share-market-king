@@ -1,9 +1,12 @@
 package in.sharemarketking.game
 
+import kotlinx.serialization.Serializable
+
 /**
  * The seven companies and opening prices defined by approved Game Specification v2.0.
  * Prices are integer rupees; no floating-point arithmetic is used in the rules engine.
  */
+@Serializable
 enum class Company(
     val displayName: String,
     val openingPrice: Int,
