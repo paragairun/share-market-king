@@ -24,7 +24,6 @@ class LeadershipTest {
         assertEquals(PlayerId("p1"), GameEngine.leadership(state, Company.IDEA).chairman)
 
         state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state
-        state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state
         state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Sell(Company.IDEA, 51))).state
         assertEquals(PlayerId("p2"), GameEngine.leadership(state, Company.IDEA).chairman)
     }
