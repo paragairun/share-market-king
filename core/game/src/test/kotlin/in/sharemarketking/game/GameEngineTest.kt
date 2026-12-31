@@ -87,7 +87,7 @@ class GameEngineTest {
         repeat(6) { state = assertIs<CommandResult.Accepted>(GameEngine.apply(state, GameCommand.Pass)).state }
         assertEquals(GamePhase.SETTLEMENT, state.phase)
         assertEquals(6, state.transactionHistory.size)
-        assertEquals(listOf(1, 1, 1), state.transactionHistory.groupBy { it.playerId }.values.map { it.size }.sorted())
+        assertEquals(listOf(3, 3), state.transactionHistory.groupBy { it.playerId }.values.map { it.size }.sorted())
     }
 
     @Test
