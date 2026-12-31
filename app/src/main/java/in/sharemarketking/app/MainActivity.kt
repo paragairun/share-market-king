@@ -626,7 +626,7 @@ private fun TradingScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Use Loan Stock Matured — receive ₹100") }
             }
-            if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) > 0) {
+            if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) > 0 && state.pendingRightsIssue == null) {
                 Text("Rights Issue", color = Navy, fontWeight = FontWeight.Bold)
                 Company.entries.filter { company ->
                     val held = player.sharesIn(company)
