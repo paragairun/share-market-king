@@ -1,4 +1,4 @@
-package in.sharemarketking.game
+package sharemarketking.game
 
 /** Pure, deterministic rules shared by offline, AI and online play. */
 object GameEngine {
@@ -98,6 +98,7 @@ object GameEngine {
 
         when (command) {
             is GameCommand.ResolveRightsIssue -> return rejected(RejectionReason.NO_RIGHTS_ISSUE_OFFER)
+            is GameCommand.ResolveCompanyCardReview -> return rejected(RejectionReason.GAME_NOT_BARGAINING)
 
             is GameCommand.Buy -> {
                 if (command.quantity <= 0) return rejected(RejectionReason.INVALID_QUANTITY)
