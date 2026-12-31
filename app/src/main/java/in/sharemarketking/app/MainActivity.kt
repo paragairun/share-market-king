@@ -99,7 +99,15 @@ class MainActivity : ComponentActivity() {
 private fun ShareMarketKingApp() {
     val context = LocalContext.current
     var game by remember { mutableStateOf(loadSavedGame(context)) }
-    var screen by remember { mutableStateOf(if (game == null) "home" else "handover") }
+    var screen by remember {
+        mutableStateOf(
+            when {
+                game == null -> "home"
+                game?.phase == GamePhase.BARGAINING -> "handover"
+                else -> "game"
+            }
+        )
+    }
     var playerCount by remember { mutableIntStateOf(2) }
     var periodCount by remember { mutableIntStateOf(9) }
     LaunchedEffect(game) { persistGame(context, game) }
@@ -118,7 +126,9 @@ private fun ShareMarketKingApp() {
         when (screen) {
             "home" -> HomeScreen(
                 hasSavedGame = game != null,
-                onResumeGame = { screen = "handover" },
+                onResumeGame = {
+                    screen = if (game?.phase == GamePhase.BARGAINING) "handover" else "game"
+                },
                 onNewGame = { screen = "setup" }
             )
             "setup" -> SetupScreen(
