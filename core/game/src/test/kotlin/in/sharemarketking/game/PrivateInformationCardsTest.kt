@@ -65,11 +65,15 @@ class PrivateInformationCardsTest {
 
     @Test
     fun `player view exposes only the requesting player's private information`() {
-        val state = GameEngine.startGame(setup(3))
+        val namedSetup = setup(3).copy(players = setup(3).players.mapIndexed { index, player ->
+            player.copy(displayName = listOf("Aarav", "Mira", "Dev")[index])
+        })
+        val state = GameEngine.startGame(namedSetup)
         val viewer = GameEngine.viewForPlayer(state, PlayerId("p2"))
 
         assertEquals(PlayerId("p2"), viewer.viewerId)
         assertEquals(listOf(PlayerId("p1"), PlayerId("p2"), PlayerId("p3")), viewer.players.map { it.id })
+        assertEquals(listOf("Aarav", "Mira", "Dev"), viewer.players.map { it.displayName })
         assertEquals(10, viewer.ownInformationCards.size)
         assertTrue(viewer.ownInformationCards.all { it.ownerId == PlayerId("p2") })
         assertEquals(500, viewer.ownPortfolio.cash)
