@@ -43,9 +43,13 @@ Save/resume must include cash, holdings, market prices, insolvency, decks and ca
 `GameState` is the authoritative internal state and must never be serialized wholesale to an online client or exposed to the room host. Use `GameEngine.viewForPlayer(state, viewerId)` to create a `PlayerGameView`. It includes public company/market data and player identities, but only the requesting player's portfolio, special-card counts, private information cards, and transaction history. Draw/discard piles and other players' private data are excluded. Online transport and persistence adapters must preserve this boundary.
 
 
-## Special-card allocation boundary
+## Combined physical card deck
 
-The approved specification defines the physical special-card inventory (2 copies per type for 2–6 players; 4 for 7–10) and the effects of each card, but does not define how many special cards are dealt to each player or the draw timing. Do not invent an allocation rule. The rules engine supports the approved card actions and inventory counts; a physical per-card deal/expiry lifecycle, including enforcement of Loan Stock Matured's dealt-period expiry, must wait for an approved dealing rule and be modeled with physical card identities.
+The approved dealing rule is implemented as one shuffled physical inventory containing every share-price, currency and special card. For 2–6 players the inventory contains 124 share-price cards, 8 currency cards and 8 special cards (140 total); for 7–10 players it contains 248 share-price cards, 16 currency cards and 16 special cards (280 total). Exactly ten cards are dealt privately to each player at the beginning of each Bargain Period, from the same shuffled deck.
+
+Each physical card has a stable ID and exists in exactly one location: a player's private hand, the common draw pile or the common discard pile. Settlement reveals only the share-price and currency cards needed for their respective stages. Share Suspended cards remain available until the post-currency special-effects stage is closed. At that point all remaining cards in every hand—including unused special cards—expire into the common discard pile. The complete inventory is shuffled and dealt again for the next Bargain Period. Currency settlement uses only currency cards actually dealt to players; it never creates a separate settlement deck.
+
+The player-scoped view exposes only the requesting player's ten-card hand. The authoritative snapshot persists all physical card IDs, ownership, draw/discard piles and revealed currency cards for lossless resume.
 
 ## Offline save and resume
 
