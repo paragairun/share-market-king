@@ -212,4 +212,87 @@ class GameEngineTest {
         assertEquals(1, afterPlay.transactionsRemainingByPlayer[PlayerId("p2")])
     }
 
+
+    @Test
+    fun `Share Suspended freezes solvent company at its previous closing price next period`() {
+        var state = game().copy(
+            bargainPeriod = 1,
+            phase = GamePhase.SETTLEMENT,
+            market = Company.entries.associateWith {
+                if (it == Company.IDEA) CompanyMarketState(35, latestMovement = 5)
+                else CompanyMarketState.initial(it)
+            },
+            players = listOf(
+                PlayerState(PlayerId("p1"), specialCards = mapOf(SpecialCardType.SHARE_SUSPENDED to 1)),
+                PlayerState(PlayerId("p2"))
+            )
+        )
+        val played = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(state, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
+        ).state
+        assertEquals(0, played.players[0].cardsOf(SpecialCardType.SHARE_SUSPENDED))
+        assertEquals(35, played.market.getValue(Company.IDEA).price)
+        assertEquals(2, played.market.getValue(Company.IDEA).suspendedForPeriod)
+        state = GameEngine.beginNextBargainPeriod(played)
+        assertEquals(2, state.bargainPeriod)
+        assertEquals(35, state.market.getValue(Company.IDEA).price)
+        assertEquals(2, state.market.getValue(Company.IDEA).suspendedForPeriod)
+        assertEquals(GamePhase.BARGAINING, state.phase)
+    }
+
+    @Test
+    fun `Share Suspended restores insolvent company to opening price for next period`() {
+        val initial = GameState(
+            players = listOf(
+                PlayerState(PlayerId("p1"), specialCards = mapOf(SpecialCardType.SHARE_SUSPENDED to 1)),
+                PlayerState(PlayerId("p2"))
+            ),
+            market = Company.entries.associateWith {
+                if (it == Company.IDEA) CompanyMarketState(0, isInsolvent = true)
+                else CompanyMarketState.initial(it)
+            },
+            phase = GamePhase.SETTLEMENT
+        )
+        val played = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(initial, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
+        ).state
+        assertEquals(Company.IDEA.openingPrice, played.market.getValue(Company.IDEA).price)
+        assertEquals(false, played.market.getValue(Company.IDEA).isInsolvent)
+        assertEquals(Company.IDEA.openingPrice, played.market.getValue(Company.IDEA).latestMovement)
+        val next = GameEngine.beginNextBargainPeriod(played)
+        assertEquals(Company.IDEA.openingPrice, next.market.getValue(Company.IDEA).price)
+        assertEquals(2, next.market.getValue(Company.IDEA).suspendedForPeriod)
+    }
+
+    @Test
+    fun `Share Suspended cannot be played before settlement and cannot suspend same company twice`() {
+        val inPlay = game().copy(players = listOf(
+            PlayerState(PlayerId("p1"), specialCards = mapOf(SpecialCardType.SHARE_SUSPENDED to 1)),
+            PlayerState(PlayerId("p2"))
+        ))
+        val tooEarly = assertIs<CommandResult.Rejected>(
+            GameEngine.apply(inPlay, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
+        )
+        assertEquals(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS, tooEarly.reason)
+
+        val settlement = inPlay.copy(phase = GamePhase.SETTLEMENT)
+        val first = assertIs<CommandResult.Accepted>(
+            GameEngine.apply(settlement, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
+        ).state
+        val second = assertIs<CommandResult.Rejected>(
+            GameEngine.apply(first, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
+        )
+        assertEquals(RejectionReason.COMPANY_ALREADY_SUSPENDED, second.reason)
+    }
+
+    @Test
+    fun `next Bargain Period rotates starting player clockwise`() {
+        val settled = game().copy(phase = GamePhase.SETTLEMENT, bargainPeriod = 1)
+        val next = GameEngine.beginNextBargainPeriod(settled)
+        assertEquals(1, next.startingPlayerIndex)
+        assertEquals(1, next.activePlayerIndex)
+        assertEquals(1, next.round)
+        assertEquals(1, next.transactionsRemainingByPlayer[PlayerId("p1")])
+    }
+
 }
