@@ -996,7 +996,7 @@ private fun TradingScreen(
                             val currency = dealt.currencyCard
                             val special = dealt.specialCardType
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                                .background(if (currency?.percentage ?: 0 >= 0) Color(0xFFE8F1FF) else Color(0xFFFFF0E5)).padding(10.dp)) {
+                                .background(if ((currency?.percentage ?: 0) >= 0) Color(0xFFE8F1FF) else Color(0xFFFFF0E5)).padding(10.dp)) {
                                 Text(if (currency != null) "CURRENCY" else "SPECIAL CARD", color = Navy, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                 Text(currency?.let { if (it.percentage > 0) "+10% CASH" else "−10% CASH" }
                                     ?: special?.name?.replace('_', ' ' ).orEmpty(),
