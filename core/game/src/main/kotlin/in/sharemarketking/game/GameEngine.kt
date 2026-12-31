@@ -194,6 +194,37 @@ object GameEngine {
         ))
     }
 
+
+    /**
+     * Applies the net revealed share-price movement during settlement.
+     * A Share Suspended company is tradable at its frozen price throughout
+     * the period, but its normal movement cards still apply at this settlement.
+     * Prices are floored at zero; zero means insolvent.
+     */
+    fun applySharePriceMovements(
+        state: GameState,
+        netMovements: Map<Company, Int>
+    ): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "Price movements apply during settlement only." }
+        val market = state.market.toMutableMap()
+        netMovements.forEach { (company, movement) ->
+            val previous = market.getValue(company)
+            val newPrice = (previous.price + movement).coerceAtLeast(0)
+            market[company] = previous.copy(
+                price = newPrice,
+                isInsolvent = newPrice == 0,
+                latestMovement = newPrice - previous.price,
+                suspendedForPeriod = null
+            )
+        }
+        // A suspended company with no movement cards still completes its freeze period.
+        market.replaceAll { _, value ->
+            if (value.suspendedForPeriod == state.bargainPeriod) value.copy(suspendedForPeriod = null)
+            else value
+        }
+        return state.copy(market = market)
+    }
+
     /**
      * Starts the next Bargain Period after settlement. A suspended company's
      * price remains tradable at its frozen/restored price for that whole period.
