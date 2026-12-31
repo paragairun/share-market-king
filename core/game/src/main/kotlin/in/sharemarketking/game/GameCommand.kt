@@ -9,6 +9,8 @@ sealed interface GameCommand {
     data class ResolveRightsIssue(val quantity: Int?) : GameCommand
 
     data class RedeemDebenture(val company: Company) : GameCommand
+    /** Played after all three rounds; does not consume a trading transaction. */
+    data class PlayShareSuspended(val company: Company) : GameCommand
     data object Pass : GameCommand
 }
 
@@ -28,5 +30,7 @@ enum class RejectionReason {
     NO_INSOLVENT_SHARES_FOR_DEBENTURE,
     RIGHTS_ISSUE_RESPONSE_REQUIRED,
     NO_RIGHTS_ISSUE_OFFER,
-    INVALID_RIGHTS_ISSUE_QUANTITY
+    INVALID_RIGHTS_ISSUE_QUANTITY,
+    SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS,
+    COMPANY_ALREADY_SUSPENDED
 }
