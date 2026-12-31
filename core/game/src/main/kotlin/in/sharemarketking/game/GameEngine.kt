@@ -132,6 +132,9 @@ object GameEngine {
                 if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) <= 0) {
                     return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
                 }
+                if (state.market.getValue(command.company).isInsolvent) {
+                    return rejected(RejectionReason.COMPANY_INSOLVENT)
+                }
                 val held = player.sharesIn(command.company)
                 val entitlement = held / 2
                 if (entitlement <= 0 || held >= Company.MAX_SHARES_PER_PLAYER_PER_COMPANY ||
@@ -145,7 +148,7 @@ object GameEngine {
                     state.players[index]
                 }.filter { other ->
                     (state.transactionsRemainingByPlayer[other.id] ?: 0) > 0 &&
-                        other.sharesIn(command.company) in 1 until Company.MAX_SHARES_PER_PLAYER_PER_COMPANY
+                        other.sharesIn(command.company) in 2 until Company.MAX_SHARES_PER_PLAYER_PER_COMPANY
                 }.map { it.id }
                 changedPlayers[state.activePlayerIndex] = player.copy(
                     cash = player.cash - cost,
@@ -541,6 +544,9 @@ object GameEngine {
             return CommandResult.Accepted(state.copy(
                 pendingRightsIssue = if (resolved.resolvedPlayerIds.size == resolved.eligiblePlayerIds.size) null else resolved
             ))
+        }
+        if (state.market.getValue(pending.company).isInsolvent) {
+            return rejected(RejectionReason.COMPANY_INSOLVENT)
         }
         val held = player.sharesIn(pending.company)
         val entitlement = held / 2
