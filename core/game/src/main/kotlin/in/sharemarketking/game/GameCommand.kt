@@ -3,7 +3,9 @@ package in.sharemarketking.game
 sealed interface GameCommand {
     data class Buy(val company: Company, val quantity: Int) : GameCommand
     data class Sell(val company: Company, val quantity: Int) : GameCommand
-    data object PlayLoanStockMatured : GameCommand\n    data class PlayRightsIssue(val company: Company, val quantity: Int) : GameCommand\n    /** null declines; a positive quantity accepts and buys that many entitled shares. */\n    data class ResolveRightsIssue(val quantity: Int?) : GameCommand
+    data object PlayLoanStockMatured : GameCommand
+    data class PlayRightsIssue(val company: Company, val quantity: Int) : GameCommand\n    /** null declines; a positive quantity accepts and buys that many entitled shares. */\n    data class ResolveRightsIssue(val quantity: Int?) : GameCommand
+
     data class RedeemDebenture(val company: Company) : GameCommand
     data object Pass : GameCommand
 }
@@ -21,5 +23,8 @@ enum class RejectionReason {
     INSUFFICIENT_CASH,
     INSUFFICIENT_SHARES,
     SPECIAL_CARD_NOT_HELD,
-    NO_INSOLVENT_SHARES_FOR_DEBENTURE
+    NO_INSOLVENT_SHARES_FOR_DEBENTURE,
+    RIGHTS_ISSUE_RESPONSE_REQUIRED,
+    NO_RIGHTS_ISSUE_OFFER,
+    INVALID_RIGHTS_ISSUE_QUANTITY
 }
