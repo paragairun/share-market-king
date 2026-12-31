@@ -48,6 +48,7 @@ import in.sharemarketking.game.GameState
 import in.sharemarketking.game.MarketCardDecks
 import in.sharemarketking.game.PlayerId
 import in.sharemarketking.game.PlayerState
+import in.sharemarketking.game.SpecialCardType
 import in.sharemarketking.game.TransactionType
 
 private val Navy = Color(0xFF14243A)
@@ -81,6 +82,11 @@ private fun ShareMarketKingApp() {
     var tradeType by remember { mutableStateOf("BUY") }
     var quantityText by remember { mutableStateOf("1") }
     var message by remember { mutableStateOf<String?>(null) }
+
+    fun prepareAcceptedState(candidate: GameState): GameState =
+        if (candidate.phase == GamePhase.SETTLEMENT && candidate.settlementCardReview == null) {
+            GameEngine.beginSettlementCardReview(candidate)
+        } else candidate
 
     Surface(modifier = Modifier.fillMaxSize(), color = Page) {
         when (screen) {
@@ -126,16 +132,54 @@ private fun ShareMarketKingApp() {
                         onPass = {
                             when (val result = GameEngine.apply(current, GameCommand.Pass)) {
                                 is CommandResult.Accepted -> {
-                                    game = result.state
+                                    val prepared = prepareAcceptedState(result.state)
+                                    game = prepared
                                     message = null
-                                    if (result.state.activePlayerIndex != current.activePlayerIndex ||
-                                        result.state.round != current.round) screen = "handover"
+                                    if (prepared.phase == GamePhase.BARGAINING &&
+                                        (prepared.activePlayerIndex != current.activePlayerIndex ||
+                                            prepared.round != current.round)) screen = "handover"
                                 }
                                 is CommandResult.Rejected -> message = "Action not accepted: ${result.reason}"
                             }
                         },
                         onCompany = { selectedCompany = it },
-                        onExit = { screen = "home"; game = null }
+                        onExit = { screen = "home"; game = null },
+                        onResolveCompanyReview = { command ->
+                            when (val result = GameEngine.apply(current, command)) {
+                                is CommandResult.Accepted -> game = result.state
+                                is CommandResult.Rejected -> message = "Review not accepted: ${result.reason}"
+                            }
+                        },
+                        onApplyReviewedMovements = {
+                            game = GameEngine.applyReviewedSharePriceMovements(current)
+                        },
+                        onResolveCurrencyCards = {
+                            game = GameEngine.applyCurrencyCards(
+                                current, MarketCardDecks.currencyCards(current.players.size).shuffled()
+                            )
+                        },
+                        onPlayShareSuspended = { playerId, company ->
+                            when (val result = GameEngine.apply(
+                                current, GameCommand.PlayShareSuspended(playerId, company)
+                            )) {
+                                is CommandResult.Accepted -> game = result.state
+                                is CommandResult.Rejected -> message = "Card not played: ${result.reason}"
+                            }
+                        },
+                        onFinishSettlementEffects = {
+                            var finished = GameEngine.completeSpecialSettlementEffects(current)
+                            finished = GameEngine.recordMarketHistory(finished)
+                            if (finished.bargainPeriod == finished.configuredBargainPeriods) {
+                                finished = GameEngine.completeGame(finished)
+                            }
+                            game = finished
+                        },
+                        onNextPeriod = {
+                            game = GameEngine.beginNextBargainPeriod(
+                                current, GameEngine.sharePriceCardsAvailableForNextPeriod(current).shuffled()
+                            )
+                            screen = "handover"
+                        }
                     )
                 }
             }
@@ -174,11 +218,13 @@ private fun ShareMarketKingApp() {
                     else GameCommand.Sell(company, quantity)
                     when (val result = GameEngine.apply(state, command)) {
                         is CommandResult.Accepted -> {
-                            game = result.state
+                            val prepared = prepareAcceptedState(result.state)
+                            game = prepared
                             message = "${tradeType} confirmed: ${quantity} ${company.displayName}"
                             selectedCompany = null
-                            if (result.state.activePlayerIndex != state.activePlayerIndex ||
-                                result.state.round != state.round) screen = "handover"
+                            if (prepared.phase == GamePhase.BARGAINING &&
+                                (prepared.activePlayerIndex != state.activePlayerIndex ||
+                                    prepared.round != state.round)) screen = "handover"
                         }
                         is CommandResult.Rejected -> message = "Not accepted: ${result.reason}"
                     }
