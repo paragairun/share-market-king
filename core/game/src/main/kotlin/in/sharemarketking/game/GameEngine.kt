@@ -177,7 +177,8 @@ object GameEngine {
     }
 
     private fun playShareSuspended(state: GameState, playerId: PlayerId, company: Company): CommandResult {
-        if (state.phase != GamePhase.SETTLEMENT) {
+        if (state.phase != GamePhase.SETTLEMENT || !state.currencyCardsResolved ||
+            state.specialSettlementEffectsResolved) {
             return rejected(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS)
         }
         val playerIndex = state.players.indexOfFirst { it.id == playerId }
@@ -321,8 +322,11 @@ object GameEngine {
     }
 
     /** Finalizes reviewed cards and applies the resulting movements in one deterministic step. */
-    fun applyReviewedSharePriceMovements(state: GameState): GameState =
-        applySharePriceMovements(state, reviewedNetMovements(state))
+    fun applyReviewedSharePriceMovements(state: GameState): GameState {
+        require(!state.reviewedSharePriceMovementsApplied) { "Reviewed share-price movements have already been applied." }
+        return applySharePriceMovements(state, reviewedNetMovements(state))
+            .copy(reviewedSharePriceMovementsApplied = true)
+    }
 
     /**
      * Applies the net revealed share-price movement during settlement.
@@ -335,6 +339,7 @@ object GameEngine {
         netMovements: Map<Company, Int>
     ): GameState {
         require(state.phase == GamePhase.SETTLEMENT) { "Price movements apply during settlement only." }
+        require(!state.sharePriceMovementsResolved) { "Share-price movements have already been applied for this period." }
         val market = state.market.toMutableMap()
         netMovements.forEach { (company, movement) ->
             val previous = market.getValue(company)
@@ -351,7 +356,7 @@ object GameEngine {
             if (value.suspendedForPeriod == state.bargainPeriod) value.copy(suspendedForPeriod = null)
             else value
         }
-        return state.copy(market = market)
+        return state.copy(market = market, sharePriceMovementsResolved = true)
     }
 
     /**
@@ -362,6 +367,9 @@ object GameEngine {
      */
     fun applyCurrencyCards(state: GameState, cards: List<CurrencyCard>): GameState {
         require(state.phase == GamePhase.SETTLEMENT) { "Currency cards resolve during settlement only." }
+        require(state.sharePriceMovementsResolved && state.reviewedSharePriceMovementsApplied) {
+            "Complete the reviewed share-price movement stage before currency cards."
+        }
         require(!state.currencyCardsResolved) { "Currency cards have already been resolved for this period." }
         val net = cards.sumOf { it.percentage }
         val direction = when {
@@ -381,9 +389,24 @@ object GameEngine {
      * cards have both been resolved. The entry is shared and idempotency is
      * enforced by allowing exactly one record per Bargain Period.
      */
+    fun completeSpecialSettlementEffects(state: GameState): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "Special settlement effects resolve during settlement." }
+        require(state.reviewedSharePriceMovementsApplied && state.currencyCardsResolved) {
+            "Resolve reviewed share-price movements and currency cards first."
+        }
+        require(!state.specialSettlementEffectsResolved) { "Special settlement effects are already complete." }
+        return state.copy(specialSettlementEffectsResolved = true)
+    }
+
     fun recordMarketHistory(state: GameState): GameState {
         require(state.phase == GamePhase.SETTLEMENT) { "Market history is recorded during settlement." }
+        require(state.reviewedSharePriceMovementsApplied) {
+            "Complete all company card reviews and apply reviewed price movements first."
+        }
         require(state.currencyCardsResolved) { "Resolve currency cards before recording settlement history." }
+        require(state.specialSettlementEffectsResolved) {
+            "Complete Share Suspended and other special settlement effects before recording history."
+        }
         require(state.marketHistory.none { it.bargainPeriod == state.bargainPeriod }) {
             "Market history for this Bargain Period has already been recorded."
         }
@@ -419,6 +442,10 @@ object GameEngine {
         shuffledSharePriceDeck: List<SharePriceCardInstance>
     ): GameState {
         require(state.phase == GamePhase.SETTLEMENT) { "The previous period must be settled first." }
+        require(state.marketHistory.any { it.bargainPeriod == state.bargainPeriod }) {
+            "Record the completed settlement in shared market history before starting the next period."
+        }
+        require(state.specialSettlementEffectsResolved) { "Complete settlement effects before starting the next period." }
         require(state.bargainPeriod < state.configuredBargainPeriods) { "The configured game is complete." }
         val nextPeriod = state.bargainPeriod + 1
         val availableCards = state.sharePriceDrawPile + state.sharePriceDiscardPile + state.players.flatMap { player ->
@@ -454,6 +481,9 @@ object GameEngine {
             shareSuspendedCompanies = emptySet(),
             currencyCardsResolved = false,
             currencyCardNetPercentage = null,
+            sharePriceMovementsResolved = false,
+            reviewedSharePriceMovementsApplied = false,
+            specialSettlementEffectsResolved = false,
             market = market
         )
     }
