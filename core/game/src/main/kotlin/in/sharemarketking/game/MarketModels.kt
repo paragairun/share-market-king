@@ -34,7 +34,9 @@ data class PlayerState(
     val id: PlayerId,
     val cash: Int = Company.PLAYER_STARTING_CASH,
     val holdings: Map<Company, Int> = Company.entries.associateWith { 0 },
-    val specialCards: Map<SpecialCardType, Int> = emptyMap()
+    val specialCards: Map<SpecialCardType, Int> = emptyMap(),
+    /** Private share-price information cards dealt to this player for the current period. */
+    val informationCards: List<OwnedSharePriceCard> = emptyList()
 ) {
     init {
         require(cash >= 0) { "Player cash cannot be negative." }
@@ -55,6 +57,11 @@ data class ShareRoleThresholds(
 )
 
 data class CompanyLeadership(val chairman: PlayerId?, val director: PlayerId?)
+
+/** One physical share-price card in the deck, with a stable identity across periods. */
+data class SharePriceCardInstance(val cardId: String, val card: SharePriceCard) {
+    init { require(cardId.isNotBlank()) }
+}
 
 /** One revealed physical price card, retaining the player whose private hand supplied it. */
 data class OwnedSharePriceCard(
@@ -190,7 +197,11 @@ data class GameState(
     /** Persistent threshold-crossing order; entries disappear immediately below a threshold. */
     val shareRoleThresholds: Map<Company, Map<PlayerId, ShareRoleThresholds>> = emptyMap(),
     val settlementCardReview: SettlementCardReview? = null,
-    val marketHistory: List<MarketHistoryEntry> = emptyList()
+    val marketHistory: List<MarketHistoryEntry> = emptyList(),
+    /** Undealt physical cards; the session layer controls shuffle order. */
+    val sharePriceDrawPile: List<SharePriceCardInstance> = emptyList(),
+    /** Used physical cards awaiting reshuffle at the next Bargain Period. */
+    val sharePriceDiscardPile: List<SharePriceCardInstance> = emptyList()
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
@@ -214,6 +225,15 @@ data class GameState(
         require(pendingRightsIssue == null || pendingRightsIssue.eligiblePlayerIds.all { id -> players.any { it.id == id } })
         require(marketHistory.map { it.bargainPeriod } == marketHistory.map { it.bargainPeriod }.sorted())
         require(marketHistory.map { it.bargainPeriod }.distinct().size == marketHistory.size)
+        val privateCardIds = players.flatMap { it.informationCards }.map { it.cardId }
+        val drawIds = sharePriceDrawPile.map { it.cardId }
+        val discardIds = sharePriceDiscardPile.map { it.cardId }
+        require((privateCardIds + drawIds + discardIds).distinct().size == privateCardIds.size + drawIds.size + discardIds.size) {
+            "A physical share-price card cannot exist in more than one place."
+        }
+        require(players.all { player -> player.informationCards.all { it.ownerId == player.id } }) {
+            "Private information cards must belong to their player."
+        }
         require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
             "Every transaction must belong to a player in this game."
         }
