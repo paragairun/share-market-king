@@ -233,7 +233,7 @@ class GameEngineTest {
         assertEquals(0, played.players[0].cardsOf(SpecialCardType.SHARE_SUSPENDED))
         assertEquals(35, played.market.getValue(Company.IDEA).price)
         assertEquals(2, played.market.getValue(Company.IDEA).suspendedForPeriod)
-        state = GameEngine.beginNextBargainPeriod(played)
+        state = GameEngine.beginNextBargainPeriod(played, GameEngine.sharePriceCardsAvailableForNextPeriod(played).reversed())
         assertEquals(2, state.bargainPeriod)
         assertEquals(35, state.market.getValue(Company.IDEA).price)
         assertEquals(2, state.market.getValue(Company.IDEA).suspendedForPeriod)
@@ -323,7 +323,7 @@ class GameEngineTest {
     @Test
     fun `next Bargain Period rotates starting player clockwise`() {
         val settled = game().copy(phase = GamePhase.SETTLEMENT, bargainPeriod = 1)
-        val next = GameEngine.beginNextBargainPeriod(settled)
+        val next = GameEngine.beginNextBargainPeriod(settled, GameEngine.sharePriceCardsAvailableForNextPeriod(settled).reversed())
         assertEquals(1, next.startingPlayerIndex)
         assertEquals(1, next.activePlayerIndex)
         assertEquals(1, next.round)
