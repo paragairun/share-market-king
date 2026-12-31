@@ -17,6 +17,7 @@ object GameEngine {
             bargainPeriod = state.bargainPeriod,
             round = state.round,
             activePlayerId = state.players[state.activePlayerIndex].id,
+            transactionsRemainingByPlayer = state.transactionsRemainingByPlayer.toMap(),
             phase = state.phase,
             configuredBargainPeriods = state.configuredBargainPeriods,
             ownPortfolio = PlayerPortfolioView(
@@ -28,6 +29,12 @@ object GameEngine {
             ownTransactionHistory = state.transactionHistory.filter { it.playerId == viewerId },
             leadership = Company.entries.associateWith { leadership(state, it) },
             pendingRightsIssue = state.pendingRightsIssue,
+            settlementCardReview = state.settlementCardReview,
+            sharePriceMovementsResolved = state.sharePriceMovementsResolved,
+            reviewedSharePriceMovementsApplied = state.reviewedSharePriceMovementsApplied,
+            currencyCardsResolved = state.currencyCardsResolved,
+            currencyCardNetPercentage = state.currencyCardNetPercentage,
+            specialSettlementEffectsResolved = state.specialSettlementEffectsResolved,
             shareSuspendedCompanies = state.shareSuspendedCompanies.toSet(),
             marketHistory = state.marketHistory.toList()
         )
