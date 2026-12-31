@@ -316,6 +316,16 @@ data class GameState(
         require(players.all { player -> player.dealtCards.all { it.ownerId == player.id } }) {
             "Every dealt mixed card must belong to its player."
         }
+        if (phase == GamePhase.BARGAINING && mixedCardDrawPile.isNotEmpty()) {
+            require(players.all { it.dealtCards.size == 10 }) {
+                "Every player must hold exactly ten cards during a mixed-deck Bargain Period."
+            }
+            require(players.all { player ->
+                SpecialCardType.entries.all { type ->
+                    player.cardsOf(type) <= player.dealtCards.count { it.specialCardType == type }
+                }
+            }) { "A player cannot hold more special cards than were dealt to their hand." }
+        }
         require(players.all { player -> player.informationCards.all { it.ownerId == player.id } }) {
             "Private information cards must belong to their player."
         }
