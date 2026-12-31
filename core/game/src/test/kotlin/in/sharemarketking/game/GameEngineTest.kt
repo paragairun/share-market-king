@@ -138,7 +138,7 @@ class GameEngineTest {
 
     @Test
     fun `rights issue gives cardholder priority then offers pending players in order`() {
-        val initial = game().copy(
+        val initial = GameState(
             players = listOf(
                 PlayerState(PlayerId("p1"), cash = 500,
                     holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
@@ -148,7 +148,7 @@ class GameEngineTest {
                 PlayerState(PlayerId("p3"), cash = 500,
                     holdings = Company.entries.associateWith { if (it == Company.IDEA) 6 else 0 })
             )
-        )
+        ).let(GameEngine::startGame)
         var state = assertIs<CommandResult.Accepted>(
             GameEngine.apply(initial, GameCommand.PlayRightsIssue(Company.IDEA, 5))
         ).state
@@ -177,7 +177,7 @@ class GameEngineTest {
 
     @Test
     fun `rights issue does not offer players whose turns have already passed`() {
-        var state = game().copy(
+        var state = GameState(
             players = listOf(
                 PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 8 else 0 }),
                 PlayerState(PlayerId("p2"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
@@ -194,7 +194,7 @@ class GameEngineTest {
 
     @Test
     fun `rights issue offer must be resolved before regular transaction`() {
-        val initial = game().copy(
+        val initial = GameState(
             players = listOf(
                 PlayerState(PlayerId("p1"), holdings = Company.entries.associateWith { if (it == Company.IDEA) 10 else 0 },
                     specialCards = mapOf(SpecialCardType.RIGHTS_ISSUE to 1)),
