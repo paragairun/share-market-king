@@ -1,8 +1,12 @@
 package in.sharemarketking.game
 
+import kotlinx.serialization.Serializable
+
 @JvmInline
+@Serializable
 value class PlayerId(val value: String)
 
+@Serializable
 enum class SpecialCardType {
     LOAN_STOCK_MATURED,
     RIGHTS_ISSUE,
@@ -10,6 +14,7 @@ enum class SpecialCardType {
     SHARE_SUSPENDED
 }
 
+@Serializable
 data class CompanyMarketState(
     val price: Int,
     val isInsolvent: Boolean = false,
@@ -30,6 +35,7 @@ data class CompanyMarketState(
     }
 }
 
+@Serializable
 data class PlayerState(
     val id: PlayerId,
     val cash: Int = Company.PLAYER_STARTING_CASH,
@@ -51,19 +57,23 @@ data class PlayerState(
 }
 
 /** First time a player crossed each leadership threshold for a company. */
+@Serializable
 data class ShareRoleThresholds(
     val directorReachedAt: Long? = null,
     val chairmanReachedAt: Long? = null
 )
 
+@Serializable
 data class CompanyLeadership(val chairman: PlayerId?, val director: PlayerId?)
 
 /** One physical share-price card in the deck, with a stable identity across periods. */
+@Serializable
 data class SharePriceCardInstance(val cardId: String, val card: SharePriceCard) {
     init { require(cardId.isNotBlank()) }
 }
 
 /** One revealed physical price card, retaining the player whose private hand supplied it. */
+@Serializable
 data class OwnedSharePriceCard(
     val cardId: String,
     val card: SharePriceCard,
@@ -72,12 +82,14 @@ data class OwnedSharePriceCard(
     init { require(cardId.isNotBlank()) }
 }
 
+@Serializable
 data class CompanyCardRemoval(
     val cardId: String,
     val removedBy: PlayerId,
     val chairmanOverride: Boolean
 )
 
+@Serializable
 data class SettlementCardReview(
     val revealedCards: List<OwnedSharePriceCard>,
     val removals: Map<Company, CompanyCardRemoval> = emptyMap(),
@@ -93,6 +105,7 @@ data class SettlementCardReview(
     }
 }
 
+@Serializable
 data class PendingRightsIssue(
     val company: Company,
     val cardholderId: PlayerId,
@@ -110,6 +123,7 @@ data class PendingRightsIssue(
         playerId in eligiblePlayerIds && playerId !in resolvedPlayerIds
 }
 
+@Serializable
 enum class GamePhase {
     SETUP,
     BARGAINING,
@@ -117,6 +131,7 @@ enum class GamePhase {
     COMPLETED
 }
 
+@Serializable
 enum class TransactionType {
     BUY,
     SELL,
@@ -127,6 +142,7 @@ enum class TransactionType {
 }
 
 /** An immutable, ordered record of one successfully consumed transaction. */
+@Serializable
 data class TransactionRecord(
     val id: Long,
     val bargainPeriod: Int,
@@ -154,6 +170,7 @@ data class TransactionRecord(
 }
 
 /** Public end-of-period company state recorded for every player. */
+@Serializable
 data class CompanyMarketHistory(
     val price: Int,
     val movement: Int,
@@ -162,6 +179,7 @@ data class CompanyMarketHistory(
 )
 
 /** Shared, immutable settlement record; contains no private information-card data. */
+@Serializable
 data class MarketHistoryEntry(
     val bargainPeriod: Int,
     val companies: Map<Company, CompanyMarketHistory>,
@@ -175,9 +193,11 @@ data class MarketHistoryEntry(
 }
 
 /** Public identity only; other players' portfolios and private cards are not included. */
+@Serializable
 data class PlayerIdentityView(val id: PlayerId)
 
 /** The requesting player's private portfolio projection. */
+@Serializable
 data class PlayerPortfolioView(
     val cash: Int,
     val holdings: Map<Company, Int>,
@@ -188,6 +208,7 @@ data class PlayerPortfolioView(
  * Safe client projection. Never send the authoritative GameState directly to an online client:
  * only this view is scoped to a single viewer's private portfolio, cards and transaction history.
  */
+@Serializable
 data class PlayerGameView(
     val viewerId: PlayerId,
     val players: List<PlayerIdentityView>,
@@ -214,6 +235,7 @@ data class PlayerGameView(
 )
 
 /** Immutable authoritative snapshot for all game modes. */
+@Serializable
 data class GameState(
     val players: List<PlayerState>,
     val market: Map<Company, CompanyMarketState> =
