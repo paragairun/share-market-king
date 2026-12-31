@@ -54,8 +54,6 @@ private val Navy = Color(0xFF14243A)
 private val Green = Color(0xFF16834A)
 private val Red = Color(0xFFC43D42)
 private val Page = Color(0xFFF4F6F8)
-private val inShareMarketBuy = TransactionType.BUY
-private val inShareMarketSell = TransactionType.SELL
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -334,8 +332,8 @@ private fun TradingScreen(
                 } else {
                     personalHistory.forEach { transaction ->
                         val description = when (transaction.type) {
-                            inShareMarketBuy -> "Bought ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
-                            inShareMarketSell -> "Sold ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
+                            TransactionType.BUY -> "Bought ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
+                            TransactionType.SELL -> "Sold ${transaction.quantity} ${transaction.company?.displayName.orEmpty()}"
                             else -> transaction.type.name.replace('_', ' ')
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
