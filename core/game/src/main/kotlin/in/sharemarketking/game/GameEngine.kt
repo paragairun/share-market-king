@@ -215,7 +215,9 @@ object GameEngine {
 
     /** Begins the review stage after all three Bargain Period rounds are complete. */
     fun beginSettlementCardReview(state: GameState, revealedCards: List<OwnedSharePriceCard>): GameState {
-        require(state.phase == GamePhase.SETTLEMENT) { "Card review begins during settlement." }
+        require(state.phase == GamePhase.SETTLEMENT && state.round == 3) {
+            "Card review begins after all three rounds during settlement."
+        }
         require(state.settlementCardReview == null) { "Settlement card review has already started." }
         require(revealedCards.all { card -> state.players.any { it.id == card.ownerId } }) {
             "Every revealed card must belong to a game player."
@@ -265,6 +267,13 @@ object GameEngine {
                 completedCompanies = review.completedCompanies + command.company
             )
         ))
+    }
+
+    /** Cards shown to the reviewers, grouped by company and ordered most negative to most positive. */
+    fun cardsForCompanyReview(state: GameState, company: Company): List<OwnedSharePriceCard> {
+        val review = requireNotNull(state.settlementCardReview) { "Settlement card review has not started." }
+        return review.revealedCards.filter { it.card.company == company }
+            .sortedWith(compareBy<OwnedSharePriceCard> { it.card.movement }.thenBy { it.cardId })
     }
 
     /** Net price movements after all company card-removal decisions are final. */
