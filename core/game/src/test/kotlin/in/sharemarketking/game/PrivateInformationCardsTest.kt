@@ -30,6 +30,21 @@ class PrivateInformationCardsTest {
     }
 
     @Test
+    fun `ten player game deals one hundred cards from the expanded inventory`() {
+        val started = GameEngine.startGame(
+            setup(10),
+            MarketCardDecks.sharePriceCardInstances(10).shuffled()
+        )
+        assertTrue(started.players.all { it.informationCards.size == 10 })
+        assertEquals(100, started.players.sumOf { it.informationCards.size })
+        assertEquals(148, started.sharePriceDrawPile.size)
+        assertEquals(248, (
+            started.players.flatMap { it.informationCards }.map { it.cardId } +
+                started.sharePriceDrawPile.map { it.cardId }
+            ).distinct().size)
+    }
+
+    @Test
     fun `start rejects missing duplicate or altered physical deck inventory`() {
         val deck = MarketCardDecks.sharePriceCardInstances(2)
         assertFailsWith<IllegalArgumentException> { GameEngine.startGame(setup(), deck.drop(1)) }
