@@ -500,9 +500,10 @@ object GameEngine {
         val availableCards = state.sharePriceDrawPile + state.sharePriceDiscardPile + state.players.flatMap { player ->
             player.informationCards.map { SharePriceCardInstance(it.cardId, it.card) }
         }
-        require(shuffledSharePriceDeck.map { it.cardId }.toSet() == availableCards.map { it.cardId }.toSet() &&
-            shuffledSharePriceDeck.size == availableCards.size) {
-            "Next-period deck must contain every undealt and discarded physical card exactly once."
+        val availableById = availableCards.associate { it.cardId to it.card }
+        val shuffledById = shuffledSharePriceDeck.associate { it.cardId to it.card }
+        require(shuffledSharePriceDeck.size == availableCards.size && shuffledById == availableById) {
+            "Next-period deck must preserve every physical card and contain each one exactly once."
         }
         val dealt = shuffledSharePriceDeck.take(state.players.size * 10)
         require(dealt.size == state.players.size * 10) { "Not enough information cards to deal every player." }
