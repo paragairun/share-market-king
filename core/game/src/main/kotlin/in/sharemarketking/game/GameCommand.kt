@@ -1,4 +1,4 @@
-package in.sharemarketking.game
+package sharemarketking.game
 
 sealed interface GameCommand {
     data class Buy(val company: Company, val quantity: Int) : GameCommand
