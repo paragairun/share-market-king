@@ -73,10 +73,13 @@ data class CompanyCardRemoval(
 
 data class SettlementCardReview(
     val revealedCards: List<OwnedSharePriceCard>,
-    val removals: Map<Company, CompanyCardRemoval> = emptyMap()
+    val removals: Map<Company, CompanyCardRemoval> = emptyMap(),
+    val completedCompanies: Set<Company> = emptySet()
 ) {
     init {
         require(revealedCards.map { it.cardId }.distinct().size == revealedCards.size)
+        require(completedCompanies.all { it in Company.entries })
+        require(removals.keys.all { it in completedCompanies })
         require(removals.all { (company, removal) ->
             revealedCards.any { it.cardId == removal.cardId && it.card.company == company }
         })
