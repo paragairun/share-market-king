@@ -295,4 +295,41 @@ class GameEngineTest {
         assertEquals(1, next.transactionsRemainingByPlayer[PlayerId("p1")])
     }
 
+
+    @Test
+    fun `suspended company accepts normal share price movement at period settlement`() {
+        val suspended = game().copy(
+            phase = GamePhase.SETTLEMENT,
+            market = Company.entries.associateWith {
+                if (it == Company.IDEA) CompanyMarketState(35, suspendedForPeriod = 1)
+                else CompanyMarketState.initial(it)
+            }
+        )
+        val settled = GameEngine.applySharePriceMovements(suspended, mapOf(Company.IDEA to -10))
+        assertEquals(25, settled.market.getValue(Company.IDEA).price)
+        assertEquals(-10, settled.market.getValue(Company.IDEA).latestMovement)
+        assertEquals(null, settled.market.getValue(Company.IDEA).suspendedForPeriod)
+    }
+
+    @Test
+    fun `positive movement can restore an insolvent company and negative movement cannot make price negative`() {
+        val insolvent = game().copy(
+            phase = GamePhase.SETTLEMENT,
+            market = Company.entries.associateWith {
+                if (it == Company.IDEA) CompanyMarketState(0, isInsolvent = true)
+                else CompanyMarketState.initial(it)
+            }
+        )
+        val recovered = GameEngine.applySharePriceMovements(insolvent, mapOf(Company.IDEA to 5))
+        assertEquals(5, recovered.market.getValue(Company.IDEA).price)
+        assertEquals(false, recovered.market.getValue(Company.IDEA).isInsolvent)
+
+        val crashed = GameEngine.applySharePriceMovements(
+            game().copy(phase = GamePhase.SETTLEMENT),
+            mapOf(Company.RELIANCE to -500)
+        )
+        assertEquals(0, crashed.market.getValue(Company.RELIANCE).price)
+        assertEquals(true, crashed.market.getValue(Company.RELIANCE).isInsolvent)
+    }
+
 }
