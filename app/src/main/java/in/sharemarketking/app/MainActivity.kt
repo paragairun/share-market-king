@@ -830,76 +830,105 @@ private fun TradingScreen(
             }
         }
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("THE TRADING FLOOR", color = Color(0xFF25234A), fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text("7 listed companies • every player's position", color = Color(0xFF69798E), fontSize = 11.sp)
+                    Text("📈 THE TRADING FLOOR", color = Color(0xFF25234A), fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    Text("All 7 stocks • all player holdings • live prices", color = Color(0xFF69798E), fontSize = 10.sp)
                 }
-                TextButton(onClick = onMarketHistory) { Text("HISTORY", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onMarketHistory) { Text("🕘", fontSize = 16.sp) }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("LIVE MARKET", state.players.size.toString() + " PLAYERS", "3 ROUNDS").forEach { tag ->
-                    Text(tag, Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFFE0E8F1)).padding(horizontal = 8.dp, vertical = 5.dp),
-                        color = Navy, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-        }
-
-        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Company.entries.forEach { company ->
-                val market = state.market.getValue(company)
-                val move = market.latestMovement ?: 0
-                val accent = if (market.isInsolvent || move < 0) Color(0xFFE94B5B) else if (move > 0) Color(0xFF08A875) else Color(0xFF8B72C7)
-                val animatedAccent by animateColorAsState(targetValue = accent, label = "company-market-colour")
-                Card(Modifier.fillMaxWidth().animateContentSize().border(2.dp, animatedAccent.copy(alpha = 0.24f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(companyArtwork(company)), contentDescription = company.displayName + " illustration", modifier = Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)))
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(company.displayName.uppercase(), color = Navy, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                                Text(if (market.isInsolvent) "TRADING HALTED" else "LISTED EQUITY", color = Color(0xFF7A8798), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(5.dp))
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(3.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 6.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("COMPANY", Modifier.width(91.dp), color = Color(0xFF7A8798), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("PRICE", Modifier.width(57.dp), color = Color(0xFF7A8798), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                        state.players.forEachIndexed { index, holder ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Text(
+                                    if (holder.id == player.id) "★" else (index + 1).toString(),
+                                    color = if (holder.id == player.id) Color(0xFF159B70) else Color(0xFF7A8798),
+                                    fontSize = 9.sp, fontWeight = FontWeight.Black
+                                )
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                AnimatedContent(targetState = market.price, label = "share-price-ticker") { price ->
-                                    Text("₹" + price, color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Company.entries.forEachIndexed { index, company ->
+                        val market = state.market.getValue(company)
+                        val move = market.latestMovement ?: 0
+                        val accent = when {
+                            market.isInsolvent || move < 0 -> Color(0xFFE94B5B)
+                            move > 0 -> Color(0xFF08A875)
+                            else -> Color(0xFF8B72C7)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(if (index % 2 == 0) Color(0xFFF5F7FB) else Color.White)
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                Modifier.width(91.dp).clickable { onHistoryCompany(company) },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(27.dp).clip(RoundedCornerShape(7.dp))
+                                        .background(companyBrandColor(company)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(companyWordmark(company), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                 }
-                                Text(when { market.isInsolvent -> "INSOLVENT"; move > 0 -> "▲ +₹" + move; move < 0 -> "▼ −₹" + (-move); else -> "● NO CHANGE" },
-                                    color = animatedAccent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(Modifier.width(4.dp))
+                                Text(companyShortName(company), color = Navy, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                             }
-                        }
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF3F6F9)).padding(9.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("SHAREHOLDERS • " + state.players.sumOf { it.sharesIn(company) } + " SHARES HELD",
-                                color = Color(0xFF77869A), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                state.players.forEach { holder ->
-                                    val count = holder.sharesIn(company)
-                                    Column(Modifier.width(82.dp).clip(RoundedCornerShape(8.dp))
-                                        .background(if (holder.id == player.id) Color(0xFFE1F3E8) else Color.White)
-                                        .border(1.dp, if (holder.id == player.id) Color(0xFF83C59E) else Color(0xFFE2E8EF), RoundedCornerShape(8.dp))
-                                        .padding(7.dp)) {
-                                        Text(holder.displayName.take(9) + if (holder.id == player.id) " • YOU" else "",
-                                            color = if (holder.id == player.id) Green else Color(0xFF69798E), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                        Text(count.toString(), color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                                        Text("SHARES", color = Color(0xFF8995A5), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                    }
+                            Column(Modifier.width(57.dp).clickable { onHistoryCompany(company) }, horizontalAlignment = Alignment.Start) {
+                                Text("₹" + market.price, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                Text(
+                                    when { market.isInsolvent -> "✕" ; move > 0 -> "▲" + move; move < 0 -> "▼" + -move; else -> "●" },
+                                    color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1
+                                )
+                            }
+                            state.players.forEach { holder ->
+                                val count = holder.sharesIn(company)
+                                Box(
+                                    Modifier.weight(1f).padding(horizontal = 1.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(if (holder.id == player.id) Color(0xFFDDF4E7) else Color(0xFFF0F2F6))
+                                        .clickable { onCompany(company) }
+                                        .padding(vertical = 5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        count.toString(),
+                                        color = if (holder.id == player.id) Color(0xFF087A4B) else Navy,
+                                        fontSize = if (state.players.size > 7) 8.sp else 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onHistoryCompany(company) }, Modifier.weight(1f).height(39.dp),
-                                shape = RoundedCornerShape(9.dp)) { Text("PRICE CHART", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                            Button(onClick = { onCompany(company) }, Modifier.weight(1f).height(42.dp),
-                                enabled = trading && rightsOffer == null && !market.isInsolvent, shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF713D))) {
-                                Text(if (market.isInsolvent) "HALTED" else "TRADE STOCK", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                            }
+                        if (index < Company.entries.lastIndex) {
+                            androidx.compose.material3.HorizontalDivider(color = Color(0xFFE9EDF3), thickness = 0.5.dp)
                         }
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("★ YOU  •  Tap company name for chart", color = Color(0xFF758397), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        TextButton(
+                            onClick = { onCompany(Company.IDEA) },
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+                        ) { Text("＋ TRADE", color = Color(0xFFE65F2E), fontSize = 9.sp, fontWeight = FontWeight.Black) }
+                    }
+                    if (state.market.values.any { it.isInsolvent }) {
+                        Text("✕ Insolvent stocks cannot be traded.", color = Color(0xFFE94B5B), fontSize = 8.sp)
                     }
                 }
             }
@@ -1010,6 +1039,38 @@ private fun TradingScreen(
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+
+
+private fun companyWordmark(company: Company): String = when (company) {
+    Company.IDEA -> "idea"
+    Company.KOTAK_BANK -> "K"
+    Company.TATA_MOTORS -> "TATA"
+    Company.ONGC -> "ONGC"
+    Company.HAL -> "HAL"
+    Company.L_AND_T -> "L&T"
+    Company.RELIANCE -> "R"
+}
+
+private fun companyShortName(company: Company): String = when (company) {
+    Company.IDEA -> "IDEA"
+    Company.KOTAK_BANK -> "KOTAK"
+    Company.TATA_MOTORS -> "TATA"
+    Company.ONGC -> "ONGC"
+    Company.HAL -> "HAL"
+    Company.L_AND_T -> "L&T"
+    Company.RELIANCE -> "RELIANCE"
+}
+
+private fun companyBrandColor(company: Company): Color = when (company) {
+    Company.IDEA -> Color(0xFFE85B32)
+    Company.KOTAK_BANK -> Color(0xFFED6B21)
+    Company.TATA_MOTORS -> Color(0xFF2764B5)
+    Company.ONGC -> Color(0xFF138C68)
+    Company.HAL -> Color(0xFF284C80)
+    Company.L_AND_T -> Color(0xFF1768A8)
+    Company.RELIANCE -> Color(0xFF2C4C91)
 }
 
 
