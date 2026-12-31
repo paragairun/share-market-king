@@ -264,8 +264,6 @@ private fun ShareMarketKingApp() {
 private fun SettlementScreen(
     state: GameState,
     onBeginReview: () -> Unit,
-    onSpecialAction: (GameCommand) -> Unit,
-    onSpecialAction: (GameCommand) -> Unit,
     onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
     onApplyReviewedMovements: () -> Unit,
     onResolveCurrencyCards: () -> Unit,
@@ -722,7 +720,7 @@ private fun TradingScreen(
                 Text("Pass this transaction")
             }
             GamePhase.SETTLEMENT -> SettlementScreen(
-                state, onBeginReview, onSpecialAction, onResolveCompanyReview, onApplyReviewedMovements,
+                state, onBeginReview, onResolveCompanyReview, onApplyReviewedMovements,
                 onResolveCurrencyCards, onPlayShareSuspended,
                 onFinishSettlementEffects, onNextPeriod
             )
