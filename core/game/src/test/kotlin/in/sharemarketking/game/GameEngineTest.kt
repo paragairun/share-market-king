@@ -9,6 +9,24 @@ class GameEngineTest {
         players = listOf(PlayerState(PlayerId("p1")), PlayerState(PlayerId("p2")))
     ).let(GameEngine::startGame)
 
+    private fun reviewAndResolveCurrency(state: GameState): GameState {
+        val reviewed = state.copy(
+            phase = GamePhase.SETTLEMENT,
+            round = 3,
+            settlementCardReview = SettlementCardReview(
+                revealedCards = emptyList(),
+                completedCompanies = Company.entries.toSet()
+            )
+        )
+        return GameEngine.applyCurrencyCards(
+            GameEngine.applyReviewedSharePriceMovements(reviewed),
+            emptyList()
+        )
+    }
+
+    private fun finishSettlement(state: GameState): GameState =
+        GameEngine.recordMarketHistory(GameEngine.completeSpecialSettlementEffects(state))
+
     @Test
     fun `buy deducts cash and adds shares`() {
         val result = assertIs<CommandResult.Accepted>(GameEngine.apply(game(), GameCommand.Buy(Company.IDEA, 10)))
@@ -215,25 +233,25 @@ class GameEngineTest {
 
     @Test
     fun `Share Suspended freezes solvent company at its previous closing price next period`() {
-        var state = game().copy(
+        var state = reviewAndResolveCurrency(game().copy(
             bargainPeriod = 1,
-            phase = GamePhase.SETTLEMENT,
             market = Company.entries.associateWith {
                 if (it == Company.IDEA) CompanyMarketState(35, latestMovement = 5)
                 else CompanyMarketState.initial(it)
             },
-            players = listOf(
-                PlayerState(PlayerId("p1"), specialCards = mapOf(SpecialCardType.SHARE_SUSPENDED to 1)),
-                PlayerState(PlayerId("p2"))
-            )
-        )
+            players = game().players.mapIndexed { index, player ->
+                if (index == 0) player.copy(specialCards = mapOf(SpecialCardType.SHARE_SUSPENDED to 1))
+                else player
+            }
+        ))
         val played = assertIs<CommandResult.Accepted>(
             GameEngine.apply(state, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
         ).state
         assertEquals(0, played.players[0].cardsOf(SpecialCardType.SHARE_SUSPENDED))
         assertEquals(35, played.market.getValue(Company.IDEA).price)
         assertEquals(2, played.market.getValue(Company.IDEA).suspendedForPeriod)
-        state = GameEngine.beginNextBargainPeriod(played, GameEngine.sharePriceCardsAvailableForNextPeriod(played).reversed())
+        val finished = finishSettlement(played)
+        state = GameEngine.beginNextBargainPeriod(finished, GameEngine.sharePriceCardsAvailableForNextPeriod(finished).reversed())
         assertEquals(2, state.bargainPeriod)
         assertEquals(35, state.market.getValue(Company.IDEA).price)
         assertEquals(2, state.market.getValue(Company.IDEA).suspendedForPeriod)
@@ -252,13 +270,15 @@ class GameEngineTest {
                 else CompanyMarketState.initial(it)
             }
         )).copy(phase = GamePhase.SETTLEMENT)
+        val ready = reviewAndResolveCurrency(initial)
         val played = assertIs<CommandResult.Accepted>(
-            GameEngine.apply(initial, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
+            GameEngine.apply(ready, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
         ).state
         assertEquals(Company.IDEA.openingPrice, played.market.getValue(Company.IDEA).price)
         assertEquals(false, played.market.getValue(Company.IDEA).isInsolvent)
         assertEquals(Company.IDEA.openingPrice, played.market.getValue(Company.IDEA).latestMovement)
-        val next = GameEngine.beginNextBargainPeriod(played)
+        val finished = finishSettlement(played)
+        val next = GameEngine.beginNextBargainPeriod(finished, GameEngine.sharePriceCardsAvailableForNextPeriod(finished).reversed())
         assertEquals(Company.IDEA.openingPrice, next.market.getValue(Company.IDEA).price)
         assertEquals(2, next.market.getValue(Company.IDEA).suspendedForPeriod)
     }
@@ -274,7 +294,8 @@ class GameEngineTest {
         )
         assertEquals(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS, tooEarly.reason)
 
-        val settlement = inPlay.copy(phase = GamePhase.SETTLEMENT)
+        val settlement = reviewAndResolveCurrency(inPlay.copy(phase = GamePhase.SETTLEMENT, round = 3,
+            settlementCardReview = SettlementCardReview(emptyList(), completedCompanies = Company.entries.toSet())))
         val first = assertIs<CommandResult.Accepted>(
             GameEngine.apply(settlement, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
         ).state
@@ -289,7 +310,8 @@ class GameEngineTest {
         val settlement = game().copy(phase = GamePhase.SETTLEMENT, players = listOf(
             PlayerState(PlayerId("p1"), cash = 525), PlayerState(PlayerId("p2"), cash = 470)
         ))
-        val positive = GameEngine.applyCurrencyCards(settlement, listOf(
+        val ready = reviewAndResolveCurrency(settlement)
+        val positive = GameEngine.applyCurrencyCards(ready.copy(currencyCardsResolved = false), listOf(
             CurrencyCard.POSITIVE_TEN, CurrencyCard.POSITIVE_TEN, CurrencyCard.NEGATIVE_TEN
         ))
         assertEquals(580, positive.players[0].cash)
@@ -302,12 +324,13 @@ class GameEngineTest {
         val settlement = game().copy(phase = GamePhase.SETTLEMENT, players = listOf(
             PlayerState(PlayerId("p1"), cash = 525), PlayerState(PlayerId("p2"), cash = 500)
         ))
-        val negative = GameEngine.applyCurrencyCards(settlement, listOf(
+        val ready = reviewAndResolveCurrency(settlement)
+        val negative = GameEngine.applyCurrencyCards(ready.copy(currencyCardsResolved = false), listOf(
             CurrencyCard.NEGATIVE_TEN, CurrencyCard.NEGATIVE_TEN, CurrencyCard.POSITIVE_TEN
         ))
         assertEquals(470, negative.players[0].cash)
         assertEquals(450, negative.players[1].cash)
-        val zero = GameEngine.applyCurrencyCards(settlement, listOf(CurrencyCard.POSITIVE_TEN, CurrencyCard.NEGATIVE_TEN))
+        val zero = GameEngine.applyCurrencyCards(ready.copy(currencyCardsResolved = false), listOf(CurrencyCard.POSITIVE_TEN, CurrencyCard.NEGATIVE_TEN))
         assertEquals(525, zero.players[0].cash)
         assertEquals(500, zero.players[1].cash)
         assertEquals(true, zero.currencyCardsResolved)
@@ -316,13 +339,14 @@ class GameEngineTest {
     @Test
     fun `currency cards can only resolve once and only during settlement`() {
         val settlement = game().copy(phase = GamePhase.SETTLEMENT)
-        val resolved = GameEngine.applyCurrencyCards(settlement, listOf(CurrencyCard.POSITIVE_TEN))
+        val ready = reviewAndResolveCurrency(settlement)
+        val resolved = GameEngine.applyCurrencyCards(ready.copy(currencyCardsResolved = false), listOf(CurrencyCard.POSITIVE_TEN))
         kotlin.test.assertFailsWith<IllegalArgumentException> { GameEngine.applyCurrencyCards(resolved, listOf(CurrencyCard.POSITIVE_TEN)) }
         kotlin.test.assertFailsWith<IllegalArgumentException> { GameEngine.applyCurrencyCards(game(), emptyList()) }
     }
     @Test
     fun `next Bargain Period rotates starting player clockwise`() {
-        val settled = game().copy(phase = GamePhase.SETTLEMENT, bargainPeriod = 1)
+        val settled = finishSettlement(reviewAndResolveCurrency(game().copy(phase = GamePhase.SETTLEMENT, bargainPeriod = 1)))
         val next = GameEngine.beginNextBargainPeriod(settled, GameEngine.sharePriceCardsAvailableForNextPeriod(settled).reversed())
         assertEquals(1, next.startingPlayerIndex)
         assertEquals(1, next.activePlayerIndex)
@@ -372,7 +396,12 @@ class GameEngineTest {
     fun `market history records public prices movements suspension and currency result`() {
         val settlement = game().copy(
             phase = GamePhase.SETTLEMENT,
+            round = 3,
+            settlementCardReview = SettlementCardReview(emptyList(), completedCompanies = Company.entries.toSet()),
             currencyCardsResolved = true,
+            sharePriceMovementsResolved = true,
+            reviewedSharePriceMovementsApplied = true,
+            specialSettlementEffectsResolved = true,
             currencyCardNetPercentage = 10,
             players = listOf(PlayerState(PlayerId("p1"), cash = 550), PlayerState(PlayerId("p2"), cash = 450)),
             market = Company.entries.associateWith { company ->
@@ -399,7 +428,13 @@ class GameEngineTest {
         kotlin.test.assertFailsWith<IllegalArgumentException> {
             GameEngine.recordMarketHistory(settlement)
         }
-        val resolved = settlement.copy(currencyCardsResolved = true, currencyCardNetPercentage = 0)
+        val resolved = settlement.copy(
+            currencyCardsResolved = true, currencyCardNetPercentage = 0,
+            sharePriceMovementsResolved = true,
+            reviewedSharePriceMovementsApplied = true,
+            specialSettlementEffectsResolved = true,
+            settlementCardReview = SettlementCardReview(emptyList(), completedCompanies = Company.entries.toSet())
+        )
         val recorded = GameEngine.recordMarketHistory(resolved)
         kotlin.test.assertFailsWith<IllegalArgumentException> {
             GameEngine.recordMarketHistory(recorded)
