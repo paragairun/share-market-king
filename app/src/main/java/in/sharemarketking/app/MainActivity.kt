@@ -4,6 +4,15 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
@@ -27,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -93,8 +103,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
-                primary = Navy,
-                secondary = Green,
+                primary = Color(0xFFFF6B35),
+                secondary = Color(0xFF13B978),
                 background = Page,
                 surface = Color.White
             )) {
@@ -754,7 +764,17 @@ private fun MarketHistoryDialog(
                                         )
                                     }
                                 }
-                @Composable
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
 private fun TradingScreen(
     state: GameState, message: String?, onPass: () -> Unit, onCompany: (Company) -> Unit,
     onHistoryCompany: (Company) -> Unit, onMarketHistory: () -> Unit,
@@ -771,13 +791,16 @@ private fun TradingScreen(
     val portfolioValue = Company.entries.sumOf { c -> player.sharesIn(c) * state.market.getValue(c).price }
     val wealth = player.cash + portfolioValue
     val trading = state.phase == GamePhase.BARGAINING
-    Column(Modifier.fillMaxSize().background(Color(0xFFF0F3F8)).verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().background(Color(0xFF101D31)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFFF4E9), Color(0xFFEAF4FF), Color(0xFFF5EDFF)))).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF182C58), Color(0xFF472A72), Color(0xFF0C5B69)))).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("SHARE MARKET", color = Color(0xFF9FB3CC), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("KING", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                    Text("RULE THE MARKET", color = Color(0xFF62D99A), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("SHARE MARKET", color = Color(0xFFFFD166), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text("KING", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("RULE THE MARKET", color = Color(0xFF71F2B4), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                    }
+                    Image(painter = painterResource(R.drawable.market_hero), contentDescription = "Rising stock market illustration", modifier = Modifier.size(104.dp))
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("BARGAIN PERIOD", color = Color(0xFF9FB3CC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -785,7 +808,7 @@ private fun TradingScreen(
                     Text("ROUND " + state.round + " OF 3", color = Color(0xFF62D99A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF1B2D47)).padding(13.dp),
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF243D68)).padding(13.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("CURRENT PLAYER", color = Color(0xFF91A8C5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -798,16 +821,16 @@ private fun TradingScreen(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                MetricTile("PORTFOLIO", "₹" + portfolioValue, Modifier.weight(1f), Color(0xFF243B5B))
-                MetricTile("TOTAL WEALTH", "₹" + wealth, Modifier.weight(1f), Color(0xFF214A43))
-                MetricTile("SHARES", Company.entries.sumOf { player.sharesIn(it) }.toString(), Modifier.weight(1f), Color(0xFF493D62))
+                MetricTile("PORTFOLIO", "₹" + portfolioValue, Modifier.weight(1f), Color(0xFF2764B5))
+                MetricTile("TOTAL WEALTH", "₹" + wealth, Modifier.weight(1f), Color(0xFF159B70))
+                MetricTile("SHARES", Company.entries.sumOf { player.sharesIn(it) }.toString(), Modifier.weight(1f), Color(0xFF8751C8))
             }
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("THE TRADING FLOOR", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Text("THE TRADING FLOOR", color = Color(0xFF25234A), fontSize = 22.sp, fontWeight = FontWeight.Black)
                     Text("7 listed companies • every player's position", color = Color(0xFF69798E), fontSize = 11.sp)
                 }
                 TextButton(onClick = onMarketHistory) { Text("HISTORY", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
@@ -825,24 +848,25 @@ private fun TradingScreen(
             Company.entries.forEach { company ->
                 val market = state.market.getValue(company)
                 val move = market.latestMovement ?: 0
-                val accent = if (market.isInsolvent || move < 0) Red else if (move > 0) Green else Color(0xFF77869A)
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                val accent = if (market.isInsolvent || move < 0) Color(0xFFE94B5B) else if (move > 0) Color(0xFF08A875) else Color(0xFF8B72C7)
+                val animatedAccent by animateColorAsState(targetValue = accent, label = "company-market-colour")
+                Card(Modifier.fillMaxWidth().animateContentSize().border(2.dp, animatedAccent.copy(alpha = 0.24f), RoundedCornerShape(16.dp)), shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDF2F8)), contentAlignment = Alignment.Center) {
-                                Text(company.displayName.take(2).uppercase(), color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Black)
-                            }
+                            Image(painter = painterResource(companyArtwork(company)), contentDescription = company.displayName + " illustration", modifier = Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(company.displayName.uppercase(), color = Navy, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                                 Text(if (market.isInsolvent) "TRADING HALTED" else "LISTED EQUITY", color = Color(0xFF7A8798), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("₹" + market.price, color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                AnimatedContent(targetState = market.price, label = "share-price-ticker") { price ->
+                                    Text("₹" + price, color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                                }
                                 Text(when { market.isInsolvent -> "INSOLVENT"; move > 0 -> "▲ +₹" + move; move < 0 -> "▼ −₹" + (-move); else -> "● NO CHANGE" },
-                                    color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    color = animatedAccent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF3F6F9)).padding(9.dp),
@@ -867,8 +891,9 @@ private fun TradingScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { onHistoryCompany(company) }, Modifier.weight(1f).height(39.dp),
                                 shape = RoundedCornerShape(9.dp)) { Text("PRICE CHART", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                            Button(onClick = { onCompany(company) }, Modifier.weight(1f).height(39.dp),
-                                enabled = trading && rightsOffer == null && !market.isInsolvent, shape = RoundedCornerShape(9.dp)) {
+                            Button(onClick = { onCompany(company) }, Modifier.weight(1f).height(42.dp),
+                                enabled = trading && rightsOffer == null && !market.isInsolvent, shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF713D))) {
                                 Text(if (market.isInsolvent) "HALTED" else "TRADE STOCK", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
@@ -972,13 +997,27 @@ private fun TradingScreen(
             }
             else -> Unit
         }
-        if (message != null) Text(message, Modifier.padding(16.dp), color = Navy)
+        AnimatedVisibility(visible = message != null, enter = fadeIn() + slideInVertically()) {
+            Text(message.orEmpty(), Modifier.padding(16.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFE2A8)).padding(13.dp),
+                color = Color(0xFF70440B), fontWeight = FontWeight.Bold)
+        }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("RULE THE MARKET. BECOME THE KING.", color = Color(0xFF7C899A), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             TextButton(onClick = onExit) { Text("EXIT GAME") }
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+
+private fun companyArtwork(company: Company): Int = when (company) {
+    Company.IDEA -> R.drawable.company_idea
+    Company.KOTAK_BANK -> R.drawable.company_kotak
+    Company.TATA_MOTORS -> R.drawable.company_tata
+    Company.ONGC -> R.drawable.company_ongc
+    Company.HAL -> R.drawable.company_hal
+    Company.L_AND_T -> R.drawable.company_lt
+    Company.RELIANCE -> R.drawable.company_reliance
 }
 
 @Composable
