@@ -3,25 +3,67 @@ package in.sharemarketking.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import in.sharemarketking.game.CommandResult
+import in.sharemarketking.game.Company
+import in.sharemarketking.game.GameCommand
+import in.sharemarketking.game.GameEngine
+import in.sharemarketking.game.GamePhase
+import in.sharemarketking.game.GameState
+import in.sharemarketking.game.PlayerId
+import in.sharemarketking.game.PlayerState
+
+private val Navy = Color(0xFF14243A)
+private val Green = Color(0xFF16834A)
+private val Red = Color(0xFFC43D42)
+private val Page = Color(0xFFF4F6F8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = Navy,
+                secondary = Green,
+                background = Page,
+                surface = Color.White
+            )) {
                 ShareMarketKingApp()
             }
         }
@@ -30,27 +72,248 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ShareMarketKingApp() {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold
+    var screen by remember { mutableStateOf("home") }
+    var playerCount by remember { mutableIntStateOf(2) }
+    var periodCount by remember { mutableIntStateOf(9) }
+    var game by remember { mutableStateOf<GameState?>(null) }
+    var selectedCompany by remember { mutableStateOf<Company?>(null) }
+    var tradeType by remember { mutableStateOf("BUY") }
+    var quantityText by remember { mutableStateOf("1") }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = Page) {
+        when (screen) {
+            "home" -> HomeScreen(
+                onNewGame = { screen = "setup" }
             )
-            Text(
-                text = stringResource(R.string.tagline),
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyLarge
+            "setup" -> SetupScreen(
+                playerCount = playerCount,
+                periodCount = periodCount,
+                onPlayersChange = { playerCount = it },
+                onPeriodsChange = { periodCount = it },
+                onBack = { screen = "home" },
+                onStart = {
+                    val players = (1..playerCount).map { number ->
+                        PlayerState(PlayerId("player_$number"))
+                    }
+                    game = GameEngine.startGame(
+                        GameState(players = players, configuredBargainPeriods = periodCount)
+                    )
+                    message = null
+                    screen = "game"
+                }
             )
+            else -> {
+                val current = game
+                if (current != null) {
+                    TradingScreen(
+                        state = current,
+                        message = message,
+                        onPass = {
+                            when (val result = GameEngine.apply(current, GameCommand.Pass)) {
+                                is CommandResult.Accepted -> { game = result.state; message = null }
+                                is CommandResult.Rejected -> message = "Action not accepted: ${result.reason}"
+                            }
+                        },
+                        onCompany = { selectedCompany = it },
+                        onExit = { screen = "home"; game = null }
+                    )
+                }
+            }
         }
+    }
+
+    val state = game
+    val company = selectedCompany
+    if (state != null && company != null) {
+        AlertDialog(
+            onDismissRequest = { selectedCompany = null },
+            title = { Text(company.displayName, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Current price  ₹${state.market.getValue(company).price}")
+                    Text("Your shares  ${state.players[state.activePlayerIndex].sharesIn(company)}")
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { tradeType = "BUY" }) { Text("Buy") }
+                        OutlinedButton(onClick = { tradeType = "SELL" }) { Text("Sell") }
+                    }
+                    OutlinedTextField(
+                        value = quantityText,
+                        onValueChange = { value -> quantityText = value.filter(Char::isDigit).take(3) },
+                        label = { Text("Quantity") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Text("Estimated total  ₹${(quantityText.toIntOrNull() ?: 0) * state.market.getValue(company).price}")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val quantity = quantityText.toIntOrNull() ?: 0
+                    val command = if (tradeType == "BUY") GameCommand.Buy(company, quantity)
+                    else GameCommand.Sell(company, quantity)
+                    when (val result = GameEngine.apply(state, command)) {
+                        is CommandResult.Accepted -> {
+                            game = result.state
+                            message = "${tradeType} confirmed: ${quantity} ${company.displayName}"
+                            selectedCompany = null
+                        }
+                        is CommandResult.Rejected -> message = "Not accepted: ${result.reason}"
+                    }
+                }) { Text("Confirm $tradeType") }
+            },
+            dismissButton = { TextButton(onClick = { selectedCompany = null }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun HomeScreen(onNewGame: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("SHARE MARKET", color = Navy, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+        Text("KING", color = Green, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Black)
+        Spacer(Modifier.height(8.dp))
+        Text("Rule the Market. Become the King.", color = Navy, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(36.dp))
+        Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth()) {
+            Text("New Pass & Play Game", modifier = Modifier.padding(vertical = 6.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Build your portfolio. Outsmart the market.", color = Color.DarkGray)
+    }
+}
+
+@Composable
+private fun SetupScreen(
+    playerCount: Int,
+    periodCount: Int,
+    onPlayersChange: (Int) -> Unit,
+    onPeriodsChange: (Int) -> Unit,
+    onBack: () -> Unit,
+    onStart: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text("New game", style = MaterialTheme.typography.headlineLarge, color = Navy, fontWeight = FontWeight.Bold)
+        Text("Pass & Play", color = Green, style = MaterialTheme.typography.titleMedium)
+        SetupStepper("Players", playerCount, "2", "10", { onPlayersChange((playerCount - 1).coerceAtLeast(2)) }, { onPlayersChange((playerCount + 1).coerceAtMost(10)) })
+        SetupStepper("Bargain Periods", periodCount, "3", "15", { onPeriodsChange((periodCount - 1).coerceAtLeast(3)) }, { onPeriodsChange((periodCount + 1).coerceAtMost(15)) })
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Starting conditions", fontWeight = FontWeight.Bold, color = Navy)
+                Text("₹500 cash per player")
+                Text("No shares initially")
+                Text("3 rounds per Bargain Period")
+                Text("1 transaction per player per round")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Start Game") }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+    }
+}
+
+@Composable
+private fun SetupStepper(
+    label: String,
+    value: Int,
+    minimum: String,
+    maximum: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(label, color = Navy, fontWeight = FontWeight.SemiBold)
+                Text("Range $minimum–$maximum", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onMinus) { Text("−") }
+                Text("$value", modifier = Modifier.width(42.dp), fontWeight = FontWeight.Bold)
+                OutlinedButton(onClick = onPlus) { Text("+") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TradingScreen(
+    state: GameState,
+    message: String?,
+    onPass: () -> Unit,
+    onCompany: (Company) -> Unit,
+    onExit: () -> Unit
+) {
+    val player = state.players[state.activePlayerIndex]
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Text("SHARE MARKET KING", color = Navy, fontWeight = FontWeight.Black)
+                Text("Period ${state.bargainPeriod}/${state.configuredBargainPeriods}  •  Round ${state.round}/3", color = Color.Gray)
+            }
+            TextButton(onClick = onExit) { Text("Exit") }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("CURRENT TURN", color = Color(0xFFB9C9DA), style = MaterialTheme.typography.labelMedium)
+                Text(player.id.value.replace("_", " ").replaceFirstChar { it.uppercase() }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Cash  ₹${player.cash}", color = Color.White)
+                Text("One transaction available", color = Color(0xFFB9C9DA))
+            }
+        }
+        Text("Trading floor", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
+        Company.entries.forEach { company ->
+            val market = state.market.getValue(company)
+            val holding = player.sharesIn(company)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                onClick = { onCompany(company) }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(company.displayName, color = Navy, fontWeight = FontWeight.Bold)
+                        Text("Your holding: $holding shares", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("₹${market.price}", color = Navy, fontWeight = FontWeight.Bold)
+                        val movement = market.latestMovement ?: 0
+                        Text(
+                            if (market.isInsolvent) "INSOLVENT" else if (movement > 0) "↑ ₹$movement" else if (movement < 0) "↓ ₹${-movement}" else "—",
+                            color = if (market.isInsolvent) Red else if (movement > 0) Green else if (movement < 0) Red else Color.Gray,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        }
+        if (state.phase == GamePhase.BARGAINING) {
+            Button(onClick = onPass, modifier = Modifier.fillMaxWidth()) { Text("Pass this transaction") }
+        } else {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Text("Bargain Period complete. Settlement processing is the next game step.", modifier = Modifier.padding(16.dp))
+            }
+        }
+        if (message != null) Text(message, color = Navy, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(12.dp))
     }
 }
