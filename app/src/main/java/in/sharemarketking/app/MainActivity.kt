@@ -77,10 +77,10 @@ import sharemarketking.game.PlayerState
 import sharemarketking.game.SpecialCardType
 import sharemarketking.game.TransactionType
 
-private val Navy = Color(0xFF14243A)
-private val Green = Color(0xFF16834A)
-private val Red = Color(0xFFC43D42)
-private val Page = Color(0xFFF4F6F8)
+private val Navy = CardInk
+private val Green = GainGreen
+private val Red = LossRed
+private val Page = CardCream
 private const val GAME_SAVE_PREFERENCES = "share_market_king_save"
 private const val GAME_SAVE_KEY = "active_game"
 
@@ -106,9 +106,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
-                primary = Color(0xFFFF6B35),
-                secondary = Color(0xFF13B978),
-                background = Page,
+                primary = Gold,
+                secondary = GainGreen,
+                background = CardCream,
                 surface = Color.White
             )) {
                 ShareMarketKingApp()
@@ -147,7 +147,7 @@ private fun ShareMarketKingApp() {
             GameEngine.beginSettlementCardReview(candidate)
         } else candidate
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Page) {
+    Surface(modifier = Modifier.fillMaxSize(), color = BoardNavy) {
         when (screen) {
             "home" -> HomeScreen(
                 hasSavedGame = game != null,
