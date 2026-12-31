@@ -410,7 +410,9 @@ object GameEngine {
     fun beginNextBargainPeriod(state: GameState): GameState =
         beginNextBargainPeriod(
             state,
-            (state.sharePriceDrawPile + state.sharePriceDiscardPile)
+            (state.sharePriceDrawPile + state.sharePriceDiscardPile + state.players.flatMap { player ->
+                player.informationCards.map { SharePriceCardInstance(it.cardId, it.card) }
+            })
         )
 
     /** Starts the next period using a shuffled permutation supplied by the session layer. */
@@ -421,7 +423,9 @@ object GameEngine {
         require(state.phase == GamePhase.SETTLEMENT) { "The previous period must be settled first." }
         require(state.bargainPeriod < state.configuredBargainPeriods) { "The configured game is complete." }
         val nextPeriod = state.bargainPeriod + 1
-        val availableCards = state.sharePriceDrawPile + state.sharePriceDiscardPile
+        val availableCards = state.sharePriceDrawPile + state.sharePriceDiscardPile + state.players.flatMap { player ->
+            player.informationCards.map { SharePriceCardInstance(it.cardId, it.card) }
+        }
         require(shuffledSharePriceDeck.map { it.cardId }.toSet() == availableCards.map { it.cardId }.toSet() &&
             shuffledSharePriceDeck.size == availableCards.size) {
             "Next-period deck must contain every undealt and discarded physical card exactly once."
