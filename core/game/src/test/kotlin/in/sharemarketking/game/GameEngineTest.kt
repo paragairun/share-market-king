@@ -391,6 +391,24 @@ class GameEngineTest {
         assertEquals(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS, notReady.reason)
     }
 
+
+    @Test
+    fun `final game completes only after final settlement is recorded`() {
+        val notFinal = finishSettlement(reviewAndResolveCurrency(game().copy(
+            phase = GamePhase.SETTLEMENT,
+            bargainPeriod = 1,
+            configuredBargainPeriods = 3
+        )))
+        kotlin.test.assertFailsWith<IllegalArgumentException> { GameEngine.completeGame(notFinal) }
+
+        val finalPeriod = finishSettlement(reviewAndResolveCurrency(game().copy(
+            phase = GamePhase.SETTLEMENT,
+            bargainPeriod = 3,
+            configuredBargainPeriods = 3
+        )))
+        assertEquals(GamePhase.COMPLETED, GameEngine.completeGame(finalPeriod).phase)
+    }
+
     @Test
     fun `next Bargain Period rotates starting player clockwise`() {
         val settled = finishSettlement(reviewAndResolveCurrency(game().copy(phase = GamePhase.SETTLEMENT, bargainPeriod = 1)))
