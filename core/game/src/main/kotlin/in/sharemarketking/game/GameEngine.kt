@@ -342,7 +342,7 @@ object GameEngine {
             val roundedTenPercent = ((player.cash + 25) / 50) * 5
             player.copy(cash = player.cash + direction * roundedTenPercent)
         }
-        return state.copy(players = players, currencyCardsResolved = true)
+        return state.copy(players = players, currencyCardsResolved = true, currencyCardNetPercentage = net)
     }
 
     /**
@@ -350,7 +350,7 @@ object GameEngine {
      * cards have both been resolved. The entry is shared and idempotency is
      * enforced by allowing exactly one record per Bargain Period.
      */
-    fun recordMarketHistory(state: GameState, currencyCards: List<CurrencyCard>): GameState {
+    fun recordMarketHistory(state: GameState): GameState {
         require(state.phase == GamePhase.SETTLEMENT) { "Market history is recorded during settlement." }
         require(state.currencyCardsResolved) { "Resolve currency cards before recording settlement history." }
         require(state.marketHistory.none { it.bargainPeriod == state.bargainPeriod }) {
@@ -367,7 +367,7 @@ object GameEngine {
                     suspendedForNextPeriod = marketState.suspendedForPeriod == state.bargainPeriod + 1
                 )
             },
-            currencyCardNetPercentage = currencyCards.sumOf { it.percentage }
+            currencyCardNetPercentage = requireNotNull(state.currencyCardNetPercentage) { "Currency-card result is missing." }
         )
         return state.copy(marketHistory = state.marketHistory + entry)
     }
@@ -395,6 +395,7 @@ object GameEngine {
             pendingRightsIssue = null,
             shareSuspendedCompanies = emptySet(),
             currencyCardsResolved = false,
+            currencyCardNetPercentage = null,
             market = market
         )
     }
