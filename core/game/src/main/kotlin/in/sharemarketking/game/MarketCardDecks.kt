@@ -7,12 +7,15 @@ enum class CurrencyCard(val percentage: Int) {
 
 data class SharePriceCard(
     val company: Company,
+    /** Distinguishes repeated printed card types, such as Idea's two ±₹5 types. */
+    val movementTypeIndex: Int,
     val movement: Int
 ) {
     init {
-        require(movement != 0) { "A share-price card must move the price." }
-        require(kotlin.math.abs(movement) in company.movementMagnitudes) {
-            "Movement must be one of the approved magnitudes for the company."
+        require(movementTypeIndex in company.movementMagnitudes.indices)
+        require(movement == company.movementMagnitudes[movementTypeIndex] ||
+            movement == -company.movementMagnitudes[movementTypeIndex]) {
+            "Movement must match the selected approved card type."
         }
     }
 }
@@ -27,9 +30,9 @@ object MarketCardDecks {
         val copies = if (playerCount <= 6) 2 else 4
         return buildList {
             Company.entries.forEach { company ->
-                company.movementMagnitudes.forEach { magnitude ->
-                    add(SharePriceCard(company, magnitude))
-                    add(SharePriceCard(company, -magnitude))
+                company.movementMagnitudes.forEachIndexed { typeIndex, magnitude ->
+                    add(SharePriceCard(company, typeIndex, magnitude))
+                    add(SharePriceCard(company, typeIndex, -magnitude))
                 }
             }
         }.flatMap { card -> List(copies) { card } }
