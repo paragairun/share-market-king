@@ -239,6 +239,15 @@ data class GameState(
         require(players.all { player -> player.informationCards.all { it.ownerId == player.id } }) {
             "Private information cards must belong to their player."
         }
+        require(!reviewedSharePriceMovementsApplied || sharePriceMovementsResolved) {
+            "Reviewed movements cannot be applied before share-price movements are resolved."
+        }
+        require(!currencyCardsResolved || reviewedSharePriceMovementsApplied) {
+            "Currency cards cannot resolve before reviewed share-price movements."
+        }
+        require(!specialSettlementEffectsResolved || currencyCardsResolved) {
+            "Special settlement effects cannot complete before currency cards."
+        }
         require(transactionHistory.all { record -> players.any { it.id == record.playerId } }) {
             "Every transaction must belong to a player in this game."
         }
