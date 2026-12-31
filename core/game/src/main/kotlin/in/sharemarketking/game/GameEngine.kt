@@ -481,6 +481,7 @@ object GameEngine {
             shareSuspendedCompanies = emptySet(),
             currencyCardsResolved = false,
             currencyCardNetPercentage = null,
+            settlementCardReview = null,
             sharePriceMovementsResolved = false,
             reviewedSharePriceMovementsApplied = false,
             specialSettlementEffectsResolved = false,
