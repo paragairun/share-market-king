@@ -10,6 +10,24 @@ class PrivateInformationCardsTest {
         players = (1..playerCount).map { PlayerState(PlayerId("p$it")) }
     )
 
+    private fun fullySettled(state: GameState): GameState {
+        var current = state.copy(
+            phase = GamePhase.SETTLEMENT,
+            round = 3
+        )
+        current = GameEngine.beginSettlementCardReview(current)
+        Company.entries.forEach { company ->
+            current = (GameEngine.apply(
+                current,
+                GameCommand.ResolveCompanyCardReview(company, null, null)
+            ) as CommandResult.Accepted).state
+        }
+        current = GameEngine.applyReviewedSharePriceMovements(current)
+        current = GameEngine.applyCurrencyCards(current, emptyList())
+        current = GameEngine.completeSpecialSettlementEffects(current)
+        return GameEngine.recordMarketHistory(current)
+    }
+
     @Test
     fun `start deals ten private cards to every player and retains the rest`() {
         val initial = setup(4)
@@ -73,10 +91,8 @@ class PrivateInformationCardsTest {
 
     @Test
     fun `next period redeals ten cards and recycles discarded cards`() {
-        var state = GameEngine.startGame(setup(3))
-        state = state.copy(phase = GamePhase.SETTLEMENT, round = 3)
-        state = GameEngine.beginSettlementCardReview(state)
-        val recycled = state.sharePriceDrawPile + state.sharePriceDiscardPile
+        val state = fullySettled(GameEngine.startGame(setup(3)))
+        val recycled = GameEngine.sharePriceCardsAvailableForNextPeriod(state)
         val next = GameEngine.beginNextBargainPeriod(state, recycled.reversed())
 
         assertEquals(2, next.bargainPeriod)
@@ -91,10 +107,8 @@ class PrivateInformationCardsTest {
 
     @Test
     fun `next period rejects a deck that omits or duplicates a physical card`() {
-        var state = GameEngine.startGame(setup())
-        state = state.copy(phase = GamePhase.SETTLEMENT, round = 3)
-        state = GameEngine.beginSettlementCardReview(state)
-        val available = state.sharePriceDrawPile + state.sharePriceDiscardPile
+        val state = fullySettled(GameEngine.startGame(setup()))
+        val available = GameEngine.sharePriceCardsAvailableForNextPeriod(state)
         assertFailsWith<IllegalArgumentException> {
             GameEngine.beginNextBargainPeriod(state, available.drop(1))
         }
