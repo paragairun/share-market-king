@@ -15,7 +15,7 @@ object GameEngine {
 
     fun apply(state: GameState, command: GameCommand): CommandResult {
         if (command is GameCommand.PlayShareSuspended) {
-            return playShareSuspended(state, command.company)
+            return playShareSuspended(state, command.playerId, command.company)
         }
         if (state.phase != GamePhase.BARGAINING) {
             return CommandResult.Rejected(RejectionReason.GAME_NOT_BARGAINING)
@@ -157,11 +157,13 @@ object GameEngine {
         return CommandResult.Accepted(advanceAfterTransaction(updated, changedPlayers))
     }
 
-    private fun playShareSuspended(state: GameState, company: Company): CommandResult {
+    private fun playShareSuspended(state: GameState, playerId: PlayerId, company: Company): CommandResult {
         if (state.phase != GamePhase.SETTLEMENT) {
             return rejected(RejectionReason.SHARE_SUSPENDED_ONLY_AFTER_TRANSACTIONS)
         }
-        val player = state.players[state.activePlayerIndex]
+        val playerIndex = state.players.indexOfFirst { it.id == playerId }
+        if (playerIndex < 0) return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
+        val player = state.players[playerIndex]
         if (player.cardsOf(SpecialCardType.SHARE_SUSPENDED) <= 0) {
             return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
         }
@@ -182,7 +184,7 @@ object GameEngine {
             suspendedForPeriod = nextPeriod
         ))
         val players = state.players.toMutableList()
-        players[state.activePlayerIndex] = player.copy(
+        players[playerIndex] = player.copy(
             specialCards = consumeCard(player, SpecialCardType.SHARE_SUSPENDED)
         )
         return CommandResult.Accepted(state.copy(
