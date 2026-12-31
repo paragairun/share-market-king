@@ -196,7 +196,7 @@ data class MarketHistoryEntry(
 
 /** Public identity only; other players' portfolios and private cards are not included. */
 @Serializable
-data class PlayerIdentityView(val id: PlayerId)
+data class PlayerIdentityView(val id: PlayerId, val displayName: String)
 
 /** The requesting player's private portfolio projection. */
 @Serializable
