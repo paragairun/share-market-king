@@ -82,4 +82,31 @@ class MixedCardDeckTest {
         assertEquals(0, state.mixedCardDiscardPile.size)
         assertEquals(140, (state.players.flatMap { it.dealtCards } + state.mixedCardDrawPile).map { it.cardId }.distinct().size)
     }
+    @Test
+    fun `Share Suspended dealt in mixed hand remains playable in settlement`() {
+        val inventory = MarketCardDecks.mixedCardInstances(2)
+        val suspended = inventory.first { it.specialCardType == SpecialCardType.SHARE_SUSPENDED }
+        val deck = listOf(suspended) + inventory.filterNot { it.cardId == suspended.cardId }
+        var state = GameEngine.startMixedGame(
+            GameState(players = listOf(PlayerState(PlayerId("p1")), PlayerState(PlayerId("p2")))),
+            deck
+        )
+        assertEquals(1, state.players.first().cardsOf(SpecialCardType.SHARE_SUSPENDED))
+        repeat(6) {
+            state = (GameEngine.apply(state, GameCommand.Pass) as CommandResult.Accepted).state
+        }
+        state = GameEngine.beginSettlementCardReview(state)
+        Company.entries.forEach { company ->
+            state = (GameEngine.apply(state, GameCommand.ResolveCompanyCardReview(company, null, null)) as CommandResult.Accepted).state
+        }
+        state = GameEngine.applyReviewedSharePriceMovements(state)
+        state = GameEngine.applyDealtCurrencyCards(state)
+
+        val played = GameEngine.apply(state, GameCommand.PlayShareSuspended(PlayerId("p1"), Company.IDEA))
+        assertTrue(played is CommandResult.Accepted)
+        val afterPlay = (played as CommandResult.Accepted).state
+        assertEquals(2, afterPlay.market.getValue(Company.IDEA).suspendedForPeriod)
+        assertEquals(0, afterPlay.players.first().cardsOf(SpecialCardType.SHARE_SUSPENDED))
+    }
+
 }
