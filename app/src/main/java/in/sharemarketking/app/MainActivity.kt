@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -77,10 +78,10 @@ import sharemarketking.game.PlayerState
 import sharemarketking.game.SpecialCardType
 import sharemarketking.game.TransactionType
 
-private val Navy = Color(0xFF14243A)
-private val Green = Color(0xFF16834A)
-private val Red = Color(0xFFC43D42)
-private val Page = Color(0xFFF4F6F8)
+private val Navy = CardInk
+private val Green = GainGreen
+private val Red = LossRed
+private val Page = CardCream
 private const val GAME_SAVE_PREFERENCES = "share_market_king_save"
 private const val GAME_SAVE_KEY = "active_game"
 
@@ -106,9 +107,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(
-                primary = Color(0xFFFF6B35),
-                secondary = Color(0xFF13B978),
-                background = Page,
+                primary = Gold,
+                secondary = GainGreen,
+                background = CardCream,
                 surface = Color.White
             )) {
                 ShareMarketKingApp()
@@ -147,7 +148,7 @@ private fun ShareMarketKingApp() {
             GameEngine.beginSettlementCardReview(candidate)
         } else candidate
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Page) {
+    Surface(modifier = Modifier.fillMaxSize(), color = BoardNavy) {
         when (screen) {
             "home" -> HomeScreen(
                 hasSavedGame = game != null,
@@ -523,7 +524,7 @@ private fun SettlementScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Share Suspended cards", color = Navy, fontWeight = FontWeight.Bold)
-                        Text("Use any Share Suspended cards now, after all transactions and currency settlement.")
+                        Text("Share Suspended is OPTIONAL. Play a card now, or skip it; unused cards expire when settlement ends.")
                         if (state.bargainPeriod < state.configuredBargainPeriods) {
                             state.players.filter { it.cardsOf(SpecialCardType.SHARE_SUSPENDED) > 0 }.forEach { holder ->
                                 Text(holder.displayName + " — " + holder.cardsOf(SpecialCardType.SHARE_SUSPENDED) + " card(s)")
@@ -536,7 +537,7 @@ private fun SettlementScreen(
                             }
                         }
                         Button(onClick = onFinishSettlementEffects, modifier = Modifier.fillMaxWidth()) {
-                            Text("Finish special effects and record market history")
+                            Text("Skip unused Share Suspended cards & finish settlement")
                         }
                     }
                 }
@@ -570,23 +571,60 @@ private fun HandoverScreen(
     round: Int,
     onReady: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text("PASS THE DEVICE", color = Green, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(18.dp))
-        Text(playerLabel, color = Navy, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-        Text("It's your turn", color = Navy, style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(12.dp))
-        Text("Bargain Period $period  •  Round $round", color = Color.Gray)
-        Spacer(Modifier.height(28.dp))
-        Text("Make sure the previous player cannot see your private information cards before continuing.",
-            color = Color.DarkGray, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(28.dp))
-        Button(onClick = onReady, modifier = Modifier.fillMaxWidth()) {
-            Text("I'm ready — show my turn")
+    var revealed by remember(playerLabel, period, round) { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(BoardFeltBrush)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(28.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("PASS THE DEVICE", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Spacer(Modifier.height(22.dp))
+            FlipReveal(
+                revealed = revealed,
+                modifier = Modifier.fillMaxWidth().height(200.dp)
+                    .clickable(enabled = !revealed) { GameSounds.cardFlip(); revealed = true },
+                back = {
+                    Box(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                            .background(Brush.linearGradient(listOf(BoardNavy, BoardPlum)))
+                            .border(2.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("♠ ♥ ♦ ♣", color = Gold.copy(alpha = 0.7f), fontSize = 20.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Text("TAP TO REVEAL", color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        }
+                    }
+                },
+                front = {
+                    Box(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                            .background(CardCream)
+                            .border(2.dp, Gold, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            PlayerAvatar(playerLabel, 0, size = 56.dp)
+                            Spacer(Modifier.height(10.dp))
+                            Text(playerLabel, color = CardInk, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                            Text("It's your turn", color = CardInk.copy(alpha = 0.7f))
+                        }
+                    }
+                }
+            )
+            Spacer(Modifier.height(18.dp))
+            Text("Bargain Period " + period + "  •  Round " + round, color = Color(0xFFB7C7D9))
+            Spacer(Modifier.height(24.dp))
+            AnimatedVisibility(visible = revealed, enter = fadeIn() + slideInVertically()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Make sure the previous player cannot see your private cards before continuing.",
+                        color = Color(0xFFD2DCE8), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(20.dp))
+                    GameButton("I'M READY — SHOW MY TURN", onClick = onReady)
+                }
+            }
         }
     }
 }
@@ -597,27 +635,43 @@ private fun HomeScreen(
     onResumeGame: () -> Unit,
     onNewGame: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text("SHARE MARKET", color = Navy, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-        Text("KING", color = Green, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Black)
-        Spacer(Modifier.height(8.dp))
-        Text("Rule the Market. Become the King.", color = Navy, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(36.dp))
-        if (hasSavedGame) {
-            OutlinedButton(onClick = onResumeGame, modifier = Modifier.fillMaxWidth()) {
-                Text("Resume Saved Game", modifier = Modifier.padding(vertical = 6.dp))
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    Box(Modifier.fillMaxSize().background(BoardFeltBrush)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(28.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AnimatedVisibility(visible = appeared, enter = fadeIn(tween(500)) + slideInVertically(tween(500)) { it / 4 }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(R.drawable.market_hero),
+                        contentDescription = "Rising stock market illustration",
+                        modifier = Modifier.size(132.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("SHARE MARKET", color = Color(0xFFD2DCE8), fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("KING", color = Gold, fontSize = 52.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(20.dp)).background(Gold.copy(alpha = 0.15f))
+                            .border(1.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text("RULE THE MARKET. BECOME THE KING.", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(44.dp))
+            if (hasSavedGame) {
+                GameButton("RESUME SAVED GAME", containerColor = Color.White.copy(alpha = 0.92f), onClick = onResumeGame)
+                Spacer(Modifier.height(12.dp))
+            }
+            GameButton("NEW PASS & PLAY GAME", onClick = onNewGame)
+            Spacer(Modifier.height(16.dp))
+            Text("Build your portfolio. Outsmart the market.", color = Color(0xFFB7C7D9))
         }
-        Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth()) {
-            Text("New Pass & Play Game", modifier = Modifier.padding(vertical = 6.dp))
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("Build your portfolio. Outsmart the market.", color = Color.DarkGray)
     }
 }
 
@@ -632,36 +686,55 @@ private fun SetupScreen(
     onBack: () -> Unit,
     onStart: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Text("New game", style = MaterialTheme.typography.headlineLarge, color = Navy, fontWeight = FontWeight.Bold)
-        Text("Pass & Play", color = Green, style = MaterialTheme.typography.titleMedium)
-        SetupStepper("Players", playerCount, "2", "10", { onPlayersChange((playerCount - 1).coerceAtLeast(2)) }, { onPlayersChange((playerCount + 1).coerceAtMost(10)) })
-        SetupStepper("Bargain Periods", periodCount, "3", "15", { onPeriodsChange((periodCount - 1).coerceAtLeast(3)) }, { onPeriodsChange((periodCount + 1).coerceAtMost(15)) })
-        Text("Player names", color = Navy, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        (0 until playerCount).forEach { index ->
-            OutlinedTextField(
-                value = playerNames[index],
-                onValueChange = { onPlayerNameChange(index, it.take(24)) },
-                label = { Text("Player " + (index + 1)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Starting conditions", fontWeight = FontWeight.Bold, color = Navy)
-                Text("₹500 cash per player")
-                Text("No shares initially")
-                Text("3 rounds per Bargain Period")
-                Text("1 transaction per player per round")
+    Box(Modifier.fillMaxSize().background(BoardFeltBrush)) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("NEW GAME", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Text("Pass & Play Setup", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+            SetupStepper("Players", playerCount, "2", "10",
+                { onPlayersChange((playerCount - 1).coerceAtLeast(2)) },
+                { onPlayersChange((playerCount + 1).coerceAtMost(10)) })
+            SetupStepper("Bargain Periods", periodCount, "3", "15",
+                { onPeriodsChange((periodCount - 1).coerceAtLeast(3)) },
+                { onPeriodsChange((periodCount + 1).coerceAtMost(15)) })
+            Text("PLAYER NAMES", color = Gold, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.sp)
+            (0 until playerCount).forEach { index ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PlayerAvatar(playerNames[index].ifBlank { "Player " + (index + 1) }, index)
+                    OutlinedTextField(
+                        value = playerNames[index],
+                        onValueChange = { onPlayerNameChange(index, it.take(24)) },
+                        label = { Text("Player " + (index + 1)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            unfocusedTextColor = Color.White,
+                            focusedTextColor = Color.White,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.35f),
+                            focusedBorderColor = Gold,
+                            unfocusedLabelColor = Color.White.copy(alpha = 0.6f),
+                            focusedLabelColor = Gold,
+                            cursorColor = Gold
+                        )
+                    )
+                }
             }
+            Card(colors = CardDefaults.cardColors(containerColor = CardCream), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("📜 Starting conditions", fontWeight = FontWeight.Black, color = CardInk)
+                    Text("₹500 cash per player", color = CardInk.copy(alpha = 0.8f))
+                    Text("No shares initially", color = CardInk.copy(alpha = 0.8f))
+                    Text("3 rounds per Bargain Period", color = CardInk.copy(alpha = 0.8f))
+                    Text("1 transaction per player per round", color = CardInk.copy(alpha = 0.8f))
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            GameButton("START GAME", onClick = onStart)
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back", color = Color.White) }
+            Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Start Game") }
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
     }
 }
 
@@ -838,6 +911,16 @@ private fun TradingScreen(
                 }
                 TextButton(onClick = onMarketHistory) { Text("🕘", fontSize = 16.sp) }
             }
+            TickerTape(items = Company.entries.map { company ->
+                val market = state.market.getValue(company)
+                val movement = market.latestMovement ?: 0
+                companyShortName(company) + " ₹" + market.price + "  " + when {
+                    market.isInsolvent -> "✕ INSOLVENT"
+                    movement > 0 -> "▲ +₹" + movement
+                    movement < 0 -> "▼ −₹" + (-movement)
+                    else -> "● FLAT"
+                }
+            }, modifier = Modifier.fillMaxWidth().height(20.dp))
             Spacer(Modifier.height(5.dp))
             Card(
                 Modifier.fillMaxWidth(),
@@ -1031,8 +1114,7 @@ private fun TradingScreen(
         }
 
         when (state.phase) {
-            GamePhase.BARGAINING -> Button(onClick = onPass, Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(49.dp),
-                shape = RoundedCornerShape(11.dp)) { Text("PASS THIS TURN", fontWeight = FontWeight.Bold) }
+            GamePhase.BARGAINING -> GameButton("PASS THIS TURN", modifier = Modifier.padding(horizontal = 16.dp), onClick = onPass)
             GamePhase.SETTLEMENT -> SettlementScreen(state, onBeginReview, onResolveCompanyReview, onApplyReviewedMovements,
                 onResolveCurrencyCards, onPlayShareSuspended, onFinishSettlementEffects, onNextPeriod)
             GamePhase.COMPLETED -> ActionPanel("GAME COMPLETE", "Final wealth leaderboard") {
