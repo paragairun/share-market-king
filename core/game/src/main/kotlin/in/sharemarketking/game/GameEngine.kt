@@ -407,13 +407,11 @@ object GameEngine {
      * Starts the next Bargain Period after settlement. A suspended company's
      * price remains tradable at its frozen/restored price for that whole period.
      */
-    fun beginNextBargainPeriod(state: GameState): GameState =
-        beginNextBargainPeriod(
-            state,
-            (state.sharePriceDrawPile + state.sharePriceDiscardPile + state.players.flatMap { player ->
-                player.informationCards.map { SharePriceCardInstance(it.cardId, it.card) }
-            })
-        )
+    /** Physical cards available for the session layer to shuffle before the next deal. */
+    fun sharePriceCardsAvailableForNextPeriod(state: GameState): List<SharePriceCardInstance> =
+        state.sharePriceDrawPile + state.sharePriceDiscardPile + state.players.flatMap { player ->
+            player.informationCards.map { SharePriceCardInstance(it.cardId, it.card) }
+        }
 
     /** Starts the next period using a shuffled permutation supplied by the session layer. */
     fun beginNextBargainPeriod(
