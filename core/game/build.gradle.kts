@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -11,3 +10,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     testImplementation(kotlin("test"))
 }
+
+apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
