@@ -299,6 +299,7 @@ private fun TradingScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
+                enabled = state.phase == GamePhase.BARGAINING,
                 onClick = { onCompany(company) }
             ) {
                 Row(
