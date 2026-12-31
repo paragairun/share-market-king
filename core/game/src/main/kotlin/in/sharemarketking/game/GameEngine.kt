@@ -398,6 +398,7 @@ object GameEngine {
         }
 
         return state.copy(players = players, activePlayerIndex = nextPlayerIndex,
-            transactionsRemainingByPlayer = remaining)
+            transactionsRemainingByPlayer = remaining,
+            shareRoleThresholds = refreshRoleThresholds(state, players))
     }
 }
