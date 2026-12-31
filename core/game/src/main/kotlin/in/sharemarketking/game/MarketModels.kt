@@ -195,6 +195,7 @@ data class PlayerGameView(
     val bargainPeriod: Int,
     val round: Int,
     val activePlayerId: PlayerId,
+    val transactionsRemainingByPlayer: Map<PlayerId, Int>,
     val phase: GamePhase,
     val configuredBargainPeriods: Int,
     val ownPortfolio: PlayerPortfolioView,
@@ -202,6 +203,12 @@ data class PlayerGameView(
     val ownTransactionHistory: List<TransactionRecord>,
     val leadership: Map<Company, CompanyLeadership>,
     val pendingRightsIssue: PendingRightsIssue?,
+    val settlementCardReview: SettlementCardReview?,
+    val sharePriceMovementsResolved: Boolean,
+    val reviewedSharePriceMovementsApplied: Boolean,
+    val currencyCardsResolved: Boolean,
+    val currencyCardNetPercentage: Int?,
+    val specialSettlementEffectsResolved: Boolean,
     val shareSuspendedCompanies: Set<Company>,
     val marketHistory: List<MarketHistoryEntry>
 )
