@@ -426,6 +426,21 @@ object GameEngine {
         return state.copy(marketHistory = state.marketHistory + entry)
     }
 
+    /** Completes the final configured Bargain Period after its full settlement is recorded. */
+    fun completeGame(state: GameState): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "A game can be completed only after its final settlement." }
+        require(state.bargainPeriod == state.configuredBargainPeriods) {
+            "The configured Bargain Periods are not complete."
+        }
+        require(state.marketHistory.any { it.bargainPeriod == state.bargainPeriod }) {
+            "Record the final settlement in shared market history before completing the game."
+        }
+        require(state.specialSettlementEffectsResolved) {
+            "Complete all settlement effects before completing the game."
+        }
+        return state.copy(phase = GamePhase.COMPLETED)
+    }
+
     /**
      * Starts the next Bargain Period after settlement. A suspended company's
      * price remains tradable at its frozen/restored price for that whole period.
