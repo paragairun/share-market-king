@@ -97,7 +97,8 @@ private fun ShareMarketKingApp() {
                         PlayerState(PlayerId("player_$number"))
                     }
                     game = GameEngine.startGame(
-                        GameState(players = players, configuredBargainPeriods = periodCount)
+                        GameState(players = players, configuredBargainPeriods = periodCount),
+                        MarketCardDecks.sharePriceCardInstances(players.size).shuffled()
                     )
                     message = null
                     screen = "game"
