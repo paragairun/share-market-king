@@ -147,6 +147,18 @@ private fun ShareMarketKingApp() {
                         onBeginReview = {
                             game = GameEngine.beginSettlementCardReview(current)
                         },
+                        onSpecialAction = { command ->
+                            when (val result = GameEngine.apply(current, command)) {
+                                is CommandResult.Accepted -> {
+                                    val prepared = prepareAcceptedState(result.state)
+                                    game = prepared
+                                    message = null
+                                    if (prepared.phase == GamePhase.BARGAINING &&
+                                        prepared.activePlayerIndex != current.activePlayerIndex) screen = "handover"
+                                }
+                                is CommandResult.Rejected -> message = "Action not accepted: ${result.reason}"
+                            }
+                        },
                         onResolveCompanyReview = { command ->
                             when (val result = GameEngine.apply(current, command)) {
                                 is CommandResult.Accepted -> game = result.state
@@ -200,9 +212,14 @@ private fun ShareMarketKingApp() {
                     Text("Current price  ₹${state.market.getValue(company).price}")
                     Text("Your shares  ${state.players[state.activePlayerIndex].sharesIn(company)}")
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { tradeType = "BUY" }) { Text("Buy") }
-                        OutlinedButton(onClick = { tradeType = "SELL" }) { Text("Sell") }
+                    if (tradeType != "RIGHTS ISSUE") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { tradeType = "BUY" }) { Text("Buy") }
+                            OutlinedButton(onClick = { tradeType = "SELL" }) { Text("Sell") }
+                        }
+                    } else {
+                        Text("Rights Issue price: ₹" + Company.RIGHTS_ISSUE_PRICE + " per share")
+                        Text("Your maximum entitlement: " + (state.players[state.activePlayerIndex].sharesIn(company) / 2))
                     }
                     OutlinedTextField(
                         value = quantityText,
@@ -211,14 +228,18 @@ private fun ShareMarketKingApp() {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true
                     )
-                    Text("Estimated total  ₹${(quantityText.toIntOrNull() ?: 0) * state.market.getValue(company).price}")
+                    val unitPrice = if (tradeType == "RIGHTS ISSUE") Company.RIGHTS_ISSUE_PRICE else state.market.getValue(company).price
+                    Text("Estimated total  ₹${(quantityText.toIntOrNull() ?: 0) * unitPrice}")
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val quantity = quantityText.toIntOrNull() ?: 0
-                    val command = if (tradeType == "BUY") GameCommand.Buy(company, quantity)
-                    else GameCommand.Sell(company, quantity)
+                    val command = when (tradeType) {
+                        "BUY" -> GameCommand.Buy(company, quantity)
+                        "SELL" -> GameCommand.Sell(company, quantity)
+                        else -> GameCommand.PlayRightsIssue(company, quantity)
+                    }
                     when (val result = GameEngine.apply(state, command)) {
                         is CommandResult.Accepted -> {
                             val prepared = prepareAcceptedState(result.state)
@@ -243,6 +264,8 @@ private fun ShareMarketKingApp() {
 private fun SettlementScreen(
     state: GameState,
     onBeginReview: () -> Unit,
+    onSpecialAction: (GameCommand) -> Unit,
+    onSpecialAction: (GameCommand) -> Unit,
     onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
     onApplyReviewedMovements: () -> Unit,
     onResolveCurrencyCards: () -> Unit,
@@ -491,6 +514,7 @@ private fun TradingScreen(
     onCompany: (Company) -> Unit,
     onExit: () -> Unit,
     onBeginReview: () -> Unit,
+    onSpecialAction: (GameCommand) -> Unit,
     onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
     onApplyReviewedMovements: () -> Unit,
     onResolveCurrencyCards: () -> Unit,
@@ -499,6 +523,8 @@ private fun TradingScreen(
     onNextPeriod: () -> Unit
 ) {
     val player = state.players[state.activePlayerIndex]
+    val rightsOffer = state.pendingRightsIssue?.takeIf { it.isOfferPending(player.id) }
+    var rightsResponseQuantity by remember(state.bargainPeriod, state.round, player.id) { mutableStateOf("1") }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -563,6 +589,78 @@ private fun TradingScreen(
                 }
             }
         }
+
+        if (state.phase == GamePhase.BARGAINING && rightsOffer != null) {
+            val company = rightsOffer.company
+            val held = player.sharesIn(company)
+            val maxEntitlement = minOf(
+                held / 2,
+                Company.MAX_SHARES_PER_PLAYER_PER_COMPANY - held,
+                player.cash / Company.RIGHTS_ISSUE_PRICE
+            )
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF0F7))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("RIGHTS ISSUE OFFER", color = Navy, fontWeight = FontWeight.Bold)
+                    Text(company.displayName + "  •  ₹" + Company.RIGHTS_ISSUE_PRICE + " per share")
+                    Text("Your entitlement: " + (held / 2) + " shares. Affordable now: " + maxEntitlement)
+                    OutlinedTextField(
+                        value = rightsResponseQuantity,
+                        onValueChange = { rightsResponseQuantity = it.filter(Char::isDigit).take(3) },
+                        label = { Text("Quantity to buy") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = { onSpecialAction(GameCommand.ResolveRightsIssue(rightsResponseQuantity.toIntOrNull())) },
+                        enabled = (rightsResponseQuantity.toIntOrNull() ?: 0) in 1..maxEntitlement,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Accept and buy shares") }
+                    OutlinedButton(
+                        onClick = { onSpecialAction(GameCommand.ResolveRightsIssue(null)) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Decline offer") }
+                }
+            }
+        } else if (state.phase == GamePhase.BARGAINING) {
+            if (player.cardsOf(SpecialCardType.LOAN_STOCK_MATURED) > 0) {
+                OutlinedButton(
+                    onClick = { onSpecialAction(GameCommand.PlayLoanStockMatured) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Use Loan Stock Matured — receive ₹100") }
+            }
+            if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) > 0) {
+                Text("Rights Issue", color = Navy, fontWeight = FontWeight.Bold)
+                Company.entries.filter { company ->
+                    val held = player.sharesIn(company)
+                    held >= 2 && held < Company.MAX_SHARES_PER_PLAYER_PER_COMPANY &&
+                        !state.market.getValue(company).isInsolvent
+                }.forEach { company ->
+                    OutlinedButton(
+                        onClick = {
+                            selectedCompany = company
+                            tradeType = "RIGHTS ISSUE"
+                            val held = player.sharesIn(company)
+                            quantityText = minOf(
+                                held / 2,
+                                Company.MAX_SHARES_PER_PLAYER_PER_COMPANY - held,
+                                player.cash / Company.RIGHTS_ISSUE_PRICE
+                            ).coerceAtLeast(1).toString()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Play Rights Issue — " + company.displayName) }
+                }
+            }
+            if (player.cardsOf(SpecialCardType.DEBENTURE) > 0) {
+                state.market.filter { (company, market) ->
+                    market.isInsolvent && player.sharesIn(company) > 0
+                }.forEach { (company, _) ->
+                    OutlinedButton(
+                        onClick = { onSpecialAction(GameCommand.RedeemDebenture(company)) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Redeem Debenture — " + company.displayName) }
+                }
+            }
+        }
         Text("Trading floor", style = MaterialTheme.typography.titleLarge, color = Navy, fontWeight = FontWeight.Bold)
         Company.entries.forEach { company ->
             val market = state.market.getValue(company)
@@ -570,7 +668,7 @@ private fun TradingScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                enabled = state.phase == GamePhase.BARGAINING,
+                enabled = state.phase == GamePhase.BARGAINING && rightsOffer == null,
                 onClick = { onCompany(company) }
             ) {
                 Row(
@@ -624,7 +722,7 @@ private fun TradingScreen(
                 Text("Pass this transaction")
             }
             GamePhase.SETTLEMENT -> SettlementScreen(
-                state, onBeginReview, onResolveCompanyReview, onApplyReviewedMovements,
+                state, onBeginReview, onSpecialAction, onResolveCompanyReview, onApplyReviewedMovements,
                 onResolveCurrencyCards, onPlayShareSuspended,
                 onFinishSettlementEffects, onNextPeriod
             )
