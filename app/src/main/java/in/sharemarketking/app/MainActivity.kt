@@ -523,7 +523,7 @@ private fun SettlementScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Share Suspended cards", color = Navy, fontWeight = FontWeight.Bold)
-                        Text("Use any Share Suspended cards now, after all transactions and currency settlement.")
+                        Text("Share Suspended is OPTIONAL. Play a card now, or skip it; unused cards expire when settlement ends.")
                         if (state.bargainPeriod < state.configuredBargainPeriods) {
                             state.players.filter { it.cardsOf(SpecialCardType.SHARE_SUSPENDED) > 0 }.forEach { holder ->
                                 Text(holder.displayName + " — " + holder.cardsOf(SpecialCardType.SHARE_SUSPENDED) + " card(s)")
@@ -536,7 +536,7 @@ private fun SettlementScreen(
                             }
                         }
                         Button(onClick = onFinishSettlementEffects, modifier = Modifier.fillMaxWidth()) {
-                            Text("Finish special effects and record market history")
+                            Text("Skip unused Share Suspended cards & finish settlement")
                         }
                     }
                 }
