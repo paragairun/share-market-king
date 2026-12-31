@@ -128,6 +128,7 @@ object GameEngine {
             }
 
             is GameCommand.PlayRightsIssue -> {
+                if (state.pendingRightsIssue != null) return rejected(RejectionReason.RIGHTS_ISSUE_ALREADY_PENDING)
                 if (command.quantity <= 0) return rejected(RejectionReason.INVALID_RIGHTS_ISSUE_QUANTITY)
                 if (player.cardsOf(SpecialCardType.RIGHTS_ISSUE) <= 0) {
                     return rejected(RejectionReason.SPECIAL_CARD_NOT_HELD)
