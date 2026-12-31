@@ -3,7 +3,7 @@ package in.sharemarketking.game
 sealed interface GameCommand {
     data class Buy(val company: Company, val quantity: Int) : GameCommand
     data class Sell(val company: Company, val quantity: Int) : GameCommand
-    data object PlayLoanStockMatured : GameCommand
+    data object PlayLoanStockMatured : GameCommand\n    data class PlayRightsIssue(val company: Company, val quantity: Int) : GameCommand\n    /** null declines; a positive quantity accepts and buys that many entitled shares. */\n    data class ResolveRightsIssue(val quantity: Int?) : GameCommand
     data class RedeemDebenture(val company: Company) : GameCommand
     data object Pass : GameCommand
 }
