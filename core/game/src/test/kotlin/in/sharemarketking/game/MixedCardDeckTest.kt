@@ -58,9 +58,9 @@ class MixedCardDeckTest {
         val expectedCurrencyNet = state.players.flatMap { it.dealtCards }.mapNotNull { it.currencyCard }.sumOf { it.percentage }
 
         state = GameEngine.beginSettlementCardReview(state)
-        assertEquals(20, state.mixedCardDiscardPile.size)
-        assertEquals(expectedCurrencyNet.let { state.revealedCurrencyCards.sumOf { card -> card.percentage } }, expectedCurrencyNet)
-        assertTrue(state.players.all { it.dealtCards.isEmpty() && it.specialCards.isEmpty() })
+        assertEquals(0, state.mixedCardDiscardPile.size)
+        assertEquals(expectedCurrencyNet, state.revealedCurrencyCards.sumOf { it.percentage })
+        assertTrue(state.players.all { it.dealtCards.size == 10 })
 
         Company.entries.forEach { company ->
             state = (GameEngine.apply(state, GameCommand.ResolveCompanyCardReview(company, null, null)) as CommandResult.Accepted).state
@@ -69,6 +69,8 @@ class MixedCardDeckTest {
         state = GameEngine.applyDealtCurrencyCards(state)
         assertEquals(expectedCurrencyNet, state.currencyCardNetPercentage)
         state = GameEngine.completeSpecialSettlementEffects(state)
+        assertEquals(20, state.mixedCardDiscardPile.size)
+        assertTrue(state.players.all { it.dealtCards.isEmpty() && it.specialCards.isEmpty() })
         state = GameEngine.recordMarketHistory(state)
 
         val recycled = GameEngine.mixedCardsAvailableForNextPeriod(state)
