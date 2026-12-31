@@ -34,7 +34,7 @@ class PrivateInformationCardsTest {
         val deck = MarketCardDecks.sharePriceCardInstances(2)
         assertFailsWith<IllegalArgumentException> { GameEngine.startGame(setup(), deck.drop(1)) }
         assertFailsWith<IllegalArgumentException> {
-            GameEngine.startGame(setup(), deck.drop(1) + deck.first())
+            GameEngine.startGame(setup(), deck.dropLast(1) + deck.first())
         }
         assertFailsWith<IllegalArgumentException> {
             GameEngine.startGame(setup(), deck.mapIndexed { index, card ->
@@ -84,7 +84,7 @@ class PrivateInformationCardsTest {
             GameEngine.beginNextBargainPeriod(state, available.drop(1))
         }
         assertFailsWith<IllegalArgumentException> {
-            GameEngine.beginNextBargainPeriod(state, available.drop(1) + available.first())
+            GameEngine.beginNextBargainPeriod(state, available.dropLast(1) + available.first())
         }
     }
 }
