@@ -660,7 +660,7 @@ private fun SetupScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("Start Game") }
+        GameButton("START GAME", onClick = onStart)
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
     }
 }
