@@ -135,7 +135,7 @@ Share Suspended is played only after all transactions. Preserve the approved tim
 ## 11. Screens and information visibility
 
 ### Trading floor
-All 7 companies are visible together. Each shows logo, name, current price, green up/red down arrow for latest movement, the current player's own holding and insolvency status. Do not show opening price or percentage change on the floor. Tapping a company opens its historical price chart.
+All 7 companies are visible together. Each shows logo, name, current price, green up/red down arrow for latest movement, every player's shareholding in that company (including zero holdings, with the active player identified), and insolvency status. Do not show opening price or percentage change on the floor. Tapping a company opens its historical price chart.
 
 ### Portfolio
 Private to its owner. Show each company's shares, current price and total value, plus available cash, total portfolio value and total wealth.
