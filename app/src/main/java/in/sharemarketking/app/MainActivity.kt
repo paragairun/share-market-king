@@ -237,6 +237,139 @@ private fun ShareMarketKingApp() {
 
 
 @Composable
+private fun SettlementScreen(
+    state: GameState,
+    onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
+    onApplyReviewedMovements: () -> Unit,
+    onResolveCurrencyCards: () -> Unit,
+    onPlayShareSuspended: (PlayerId, Company) -> Unit,
+    onFinishSettlementEffects: () -> Unit,
+    onNextPeriod: () -> Unit
+) {
+    val review = state.settlementCardReview
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("SETTLEMENT", color = Navy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+        Text("Complete each stage in the approved order.", color = Color.Gray)
+        when {
+            review == null -> Text("Revealing information cards…")
+            !review.completedCompanies.containsAll(Company.entries) -> {
+                val company = Company.entries.first { it !in review.completedCompanies }
+                val leadership = GameEngine.leadership(state, company)
+                val cards = GameEngine.cardsForCompanyReview(state, company)
+                var directorSelection by remember(state.bargainPeriod, company) { mutableStateOf<String?>(null) }
+                var chairmanSelection by remember(state.bargainPeriod, company) { mutableStateOf<String?>(null) }
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Company review " + (review.completedCompanies.size + 1) + "/7", color = Green, fontWeight = FontWeight.Bold)
+                        Text(company.displayName, color = Navy, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        if (cards.isEmpty()) Text("No price cards for this company.")
+                        cards.forEach { card ->
+                            val movementLabel = if (card.card.movement >= 0) "+₹" + card.card.movement else "−₹" + -card.card.movement
+                            Text(movementLabel + "  •  " + card.ownerId.value.replace("_", " "))
+                        }
+                        if (leadership.director != null) {
+                            Text("Director: " + leadership.director.value, color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text("Choose one card from the Director's own hand to remove.")
+                            OutlinedButton(onClick = { directorSelection = null }) {
+                                Text(if (directorSelection == null) "Director: no removal" else "Clear Director selection")
+                            }
+                            cards.filter { it.ownerId == leadership.director }.forEach { card ->
+                                OutlinedButton(onClick = { directorSelection = card.cardId }) {
+                                    Text((if (directorSelection == card.cardId) "Selected: " else "Remove: ") +
+                                        card.card.company.displayName + " " + card.card.movement)
+                                }
+                            }
+                        }
+                        if (leadership.chairman != null) {
+                            Text("Chairman: " + leadership.chairman.value, color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text("Chairman has final authority and may replace the Director's choice.")
+                            OutlinedButton(onClick = { chairmanSelection = null }) {
+                                Text(if (chairmanSelection == null) "Chairman: keep Director's choice" else "Clear Chairman override")
+                            }
+                            cards.forEach { card ->
+                                OutlinedButton(onClick = { chairmanSelection = card.cardId }) {
+                                    Text((if (chairmanSelection == card.cardId) "Chairman selected: " else "Chairman remove: ") +
+                                        card.card.company.displayName + " " + card.card.movement)
+                                }
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                onResolveCompanyReview(
+                                    GameCommand.ResolveCompanyCardReview(company, directorSelection, chairmanSelection)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Confirm " + company.displayName + " review") }
+                    }
+                }
+            }
+            !state.reviewedSharePriceMovementsApplied -> {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("All seven company reviews are complete.", color = Navy, fontWeight = FontWeight.Bold)
+                        Button(onClick = onApplyReviewedMovements, modifier = Modifier.fillMaxWidth()) {
+                            Text("Apply reviewed share-price movements")
+                        }
+                    }
+                }
+            }
+            !state.currencyCardsResolved -> {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Share prices updated.", color = Navy, fontWeight = FontWeight.Bold)
+                        Text("Reveal and resolve the currency cards for this period.")
+                        Button(onClick = onResolveCurrencyCards, modifier = Modifier.fillMaxWidth()) {
+                            Text("Reveal and resolve currency cards")
+                        }
+                    }
+                }
+            }
+            !state.specialSettlementEffectsResolved -> {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Share Suspended cards", color = Navy, fontWeight = FontWeight.Bold)
+                        Text("Use any Share Suspended cards now, after all transactions and currency settlement.")
+                        if (state.bargainPeriod < state.configuredBargainPeriods) {
+                            state.players.filter { it.cardsOf(SpecialCardType.SHARE_SUSPENDED) > 0 }.forEach { holder ->
+                                Text(holder.id.value.replace("_", " ") + " — " + holder.cardsOf(SpecialCardType.SHARE_SUSPENDED) + " card(s)")
+                                Company.entries.filter { it !in state.shareSuspendedCompanies }.forEach { company ->
+                                    OutlinedButton(
+                                        onClick = { onPlayShareSuspended(holder.id, company) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Suspend " + company.displayName + " for next period") }
+                                }
+                            }
+                        }
+                        Button(onClick = onFinishSettlementEffects, modifier = Modifier.fillMaxWidth()) {
+                            Text("Finish special effects and record market history")
+                        }
+                    }
+                }
+            }
+            state.bargainPeriod == state.configuredBargainPeriods -> {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Final settlement recorded.", color = Green, fontWeight = FontWeight.Bold)
+                        Text("The game is complete.")
+                    }
+                }
+            }
+            else -> {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Settlement recorded in shared market history.", color = Green, fontWeight = FontWeight.Bold)
+                        Button(onClick = onNextPeriod, modifier = Modifier.fillMaxWidth()) {
+                            Text("Start Bargain Period " + (state.bargainPeriod + 1))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HandoverScreen(
     playerLabel: String,
     period: Int,
@@ -350,7 +483,13 @@ private fun TradingScreen(
     message: String?,
     onPass: () -> Unit,
     onCompany: (Company) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onResolveCompanyReview: (GameCommand.ResolveCompanyCardReview) -> Unit,
+    onApplyReviewedMovements: () -> Unit,
+    onResolveCurrencyCards: () -> Unit,
+    onPlayShareSuspended: (PlayerId, Company) -> Unit,
+    onFinishSettlementEffects: () -> Unit,
+    onNextPeriod: () -> Unit
 ) {
     val player = state.players[state.activePlayerIndex]
     Column(
@@ -473,12 +612,35 @@ private fun TradingScreen(
                 }
             }
         }
-        if (state.phase == GamePhase.BARGAINING) {
-            Button(onClick = onPass, modifier = Modifier.fillMaxWidth()) { Text("Pass this transaction") }
-        } else {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Text("Bargain Period complete. Settlement processing is the next game step.", modifier = Modifier.padding(16.dp))
+        when (state.phase) {
+            GamePhase.BARGAINING -> Button(onClick = onPass, modifier = Modifier.fillMaxWidth()) {
+                Text("Pass this transaction")
             }
+            GamePhase.SETTLEMENT -> SettlementScreen(
+                state, onResolveCompanyReview, onApplyReviewedMovements,
+                onResolveCurrencyCards, onPlayShareSuspended,
+                onFinishSettlementEffects, onNextPeriod
+            )
+            GamePhase.COMPLETED -> Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("GAME COMPLETE", color = Green, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                    Text("Final wealth", color = Navy, fontWeight = FontWeight.Bold)
+                    state.players.sortedByDescending { finalPlayer ->
+                        finalPlayer.cash + Company.entries.sumOf { company ->
+                            finalPlayer.sharesIn(company) * state.market.getValue(company).price
+                        }
+                    }.forEach { finalPlayer ->
+                        val wealth = finalPlayer.cash + Company.entries.sumOf { company ->
+                            finalPlayer.sharesIn(company) * state.market.getValue(company).price
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(finalPlayer.id.value.replace("_", " ").replaceFirstChar { it.uppercase() })
+                            Text("₹" + wealth, color = Green, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            else -> Unit
         }
         if (message != null) Text(message, color = Navy, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(12.dp))
