@@ -41,3 +41,8 @@ Save/resume must include cash, holdings, market prices, insolvency, decks and ca
 ## Player-scoped visibility boundary
 
 `GameState` is the authoritative internal state and must never be serialized wholesale to an online client or exposed to the room host. Use `GameEngine.viewForPlayer(state, viewerId)` to create a `PlayerGameView`. It includes public company/market data and player identities, but only the requesting player's portfolio, special-card counts, private information cards, and transaction history. Draw/discard piles and other players' private data are excluded. Online transport and persistence adapters must preserve this boundary.
+
+
+## Special-card allocation boundary
+
+The approved specification defines the physical special-card inventory (2 copies per type for 2–6 players; 4 for 7–10) and the effects of each card, but does not define how many special cards are dealt to each player or the draw timing. Do not invent an allocation rule. The rules engine supports the approved card actions and inventory counts; a physical per-card deal/expiry lifecycle, including enforcement of Loan Stock Matured's dealt-period expiry, must wait for an approved dealing rule and be modeled with physical card identities.
