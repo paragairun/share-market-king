@@ -283,6 +283,25 @@ private fun ShareMarketKingApp() {
             title = { Text(company.displayName, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
+                    if (tradeType != "RIGHTS ISSUE") {
+                        Text("SELECT STOCK", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Company.entries.forEach { option ->
+                                OutlinedButton(
+                                    onClick = { selectedCompany = option },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = if (option == company) Gold else Navy
+                                    )
+                                ) {
+                                    Text(companyShortName(option), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                     Text("Current price  ₹${state.market.getValue(company).price}")
                     Text("Your shares  ${state.players[state.activePlayerIndex].sharesIn(company)}")
                     Spacer(Modifier.height(12.dp))
