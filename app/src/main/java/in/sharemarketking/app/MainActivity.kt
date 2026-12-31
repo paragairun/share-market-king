@@ -102,9 +102,21 @@ private fun ShareMarketKingApp() {
                         MarketCardDecks.sharePriceCardInstances(players.size).shuffled()
                     )
                     message = null
-                    screen = "game"
+                    screen = "handover"
                 }
             )
+            "handover" -> {
+                val current = game
+                if (current != null) {
+                    val nextPlayer = current.players[current.activePlayerIndex]
+                    HandoverScreen(
+                        playerLabel = nextPlayer.id.value.replace("_", " ").replaceFirstChar { it.uppercase() },
+                        period = current.bargainPeriod,
+                        round = current.round,
+                        onReady = { screen = "game" }
+                    )
+                }
+            }
             else -> {
                 val current = game
                 if (current != null) {
@@ -113,7 +125,12 @@ private fun ShareMarketKingApp() {
                         message = message,
                         onPass = {
                             when (val result = GameEngine.apply(current, GameCommand.Pass)) {
-                                is CommandResult.Accepted -> { game = result.state; message = null }
+                                is CommandResult.Accepted -> {
+                                    game = result.state
+                                    message = null
+                                    if (result.state.activePlayerIndex != current.activePlayerIndex ||
+                                        result.state.round != current.round) screen = "handover"
+                                }
                                 is CommandResult.Rejected -> message = "Action not accepted: ${result.reason}"
                             }
                         },
@@ -160,6 +177,8 @@ private fun ShareMarketKingApp() {
                             game = result.state
                             message = "${tradeType} confirmed: ${quantity} ${company.displayName}"
                             selectedCompany = null
+                            if (result.state.activePlayerIndex != state.activePlayerIndex ||
+                                result.state.round != state.round) screen = "handover"
                         }
                         is CommandResult.Rejected -> message = "Not accepted: ${result.reason}"
                     }
@@ -167,6 +186,35 @@ private fun ShareMarketKingApp() {
             },
             dismissButton = { TextButton(onClick = { selectedCompany = null }) { Text("Cancel") } }
         )
+    }
+}
+
+
+@Composable
+private fun HandoverScreen(
+    playerLabel: String,
+    period: Int,
+    round: Int,
+    onReady: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("PASS THE DEVICE", color = Green, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+        Text(playerLabel, color = Navy, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+        Text("It's your turn", color = Navy, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(12.dp))
+        Text("Bargain Period $period  •  Round $round", color = Color.Gray)
+        Spacer(Modifier.height(28.dp))
+        Text("Make sure the previous player cannot see your private information cards before continuing.",
+            color = Color.DarkGray, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(28.dp))
+        Button(onClick = onReady, modifier = Modifier.fillMaxWidth()) {
+            Text("I'm ready — show my turn")
+        }
     }
 }
 
@@ -291,6 +339,35 @@ private fun TradingScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Total wealth")
                     Text("₹${player.cash + portfolioValue}", color = Green, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF0F7))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("YOUR PRIVATE INFORMATION CARDS", color = Navy, fontWeight = FontWeight.Bold)
+                Text("Only you should view these. You may consult them throughout all 3 rounds.",
+                    color = Color.DarkGray, style = MaterialTheme.typography.bodySmall)
+                player.informationCards.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { owned ->
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                colors = CardDefaults.cardColors(containerColor = Color.White)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                    Text(owned.card.company.displayName, color = Navy, fontWeight = FontWeight.SemiBold)
+                                    val movement = owned.card.movement
+                                    Text(
+                                        if (movement > 0) "+₹$movement" else "−₹${-movement}",
+                                        color = if (movement > 0) Green else Red,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
