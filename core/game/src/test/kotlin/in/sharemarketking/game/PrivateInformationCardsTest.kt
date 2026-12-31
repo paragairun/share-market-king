@@ -77,6 +77,21 @@ class PrivateInformationCardsTest {
         assertEquals(emptyList(), viewer.ownTransactionHistory)
     }
 
+
+    @Test
+    fun `player view filters personal transaction history by viewer`() {
+        val initial = GameEngine.startGame(setup(3))
+        val afterBuy = (GameEngine.apply(initial, GameCommand.Buy(Company.IDEA, 2))
+            as CommandResult.Accepted).state
+
+        val buyerView = GameEngine.viewForPlayer(afterBuy, PlayerId("p1"))
+        val otherView = GameEngine.viewForPlayer(afterBuy, PlayerId("p2"))
+        assertEquals(1, buyerView.ownTransactionHistory.size)
+        assertEquals(PlayerId("p1"), buyerView.ownTransactionHistory.single().playerId)
+        assertTrue(otherView.ownTransactionHistory.isEmpty())
+        assertTrue(otherView.ownInformationCards.all { it.ownerId == PlayerId("p2") })
+    }
+
     @Test
     fun `player view rejects a viewer outside the game`() {
         val state = GameEngine.startGame(setup())
