@@ -3,6 +3,36 @@ package in.sharemarketking.game
 /** Pure, deterministic rules shared by offline, AI and online play. */
 object GameEngine {
 
+    /**
+     * Returns only the information this player is allowed to see.
+     * Online transports must serialize this projection, never the full GameState.
+     */
+    fun viewForPlayer(state: GameState, viewerId: PlayerId): PlayerGameView {
+        val viewer = state.players.firstOrNull { it.id == viewerId }
+            ?: throw IllegalArgumentException("Viewer is not part of this game.")
+        return PlayerGameView(
+            viewerId = viewerId,
+            players = state.players.map { PlayerIdentityView(it.id) },
+            market = state.market.toMap(),
+            bargainPeriod = state.bargainPeriod,
+            round = state.round,
+            activePlayerId = state.players[state.activePlayerIndex].id,
+            phase = state.phase,
+            configuredBargainPeriods = state.configuredBargainPeriods,
+            ownPortfolio = PlayerPortfolioView(
+                cash = viewer.cash,
+                holdings = viewer.holdings.toMap(),
+                specialCards = viewer.specialCards.toMap()
+            ),
+            ownInformationCards = viewer.informationCards.toList(),
+            ownTransactionHistory = state.transactionHistory.filter { it.playerId == viewerId },
+            leadership = Company.entries.associateWith { leadership(state, it) },
+            pendingRightsIssue = state.pendingRightsIssue,
+            shareSuspendedCompanies = state.shareSuspendedCompanies.toSet(),
+            marketHistory = state.marketHistory.toList()
+        )
+    }
+
     fun startGame(state: GameState): GameState =
         startGame(state, MarketCardDecks.sharePriceCardInstances(state.players.size))
 
