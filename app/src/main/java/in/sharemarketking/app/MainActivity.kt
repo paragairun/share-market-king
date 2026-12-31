@@ -170,9 +170,9 @@ private fun ShareMarketKingApp() {
                     val players = (1..playerCount).map { number ->
                         PlayerState(PlayerId("player_$number"), displayName = playerNames[number - 1].trim().ifBlank { "Player $number" })
                     }
-                    game = GameEngine.startGame(
+                    game = GameEngine.startMixedGame(
                         GameState(players = players, configuredBargainPeriods = periodCount),
-                        MarketCardDecks.sharePriceCardInstances(players.size).shuffled()
+                        MarketCardDecks.mixedCardInstances(players.size).shuffled()
                     )
                     message = null
                     screen = "handover"
@@ -244,9 +244,7 @@ private fun ShareMarketKingApp() {
                             game = GameEngine.applyReviewedSharePriceMovements(current)
                         },
                         onResolveCurrencyCards = {
-                            game = GameEngine.applyCurrencyCards(
-                                current, MarketCardDecks.currencyCards(current.players.size).shuffled()
-                            )
+                            game = GameEngine.applyDealtCurrencyCards(current)
                         },
                         onPlayShareSuspended = { playerId, company ->
                             when (val result = GameEngine.apply(
@@ -265,8 +263,8 @@ private fun ShareMarketKingApp() {
                             game = finished
                         },
                         onNextPeriod = {
-                            game = GameEngine.beginNextBargainPeriod(
-                                current, GameEngine.sharePriceCardsAvailableForNextPeriod(current).shuffled()
+                            game = GameEngine.beginNextMixedBargainPeriod(
+                                current, GameEngine.mixedCardsAvailableForNextPeriod(current).shuffled()
                             )
                             screen = "handover"
                         }
