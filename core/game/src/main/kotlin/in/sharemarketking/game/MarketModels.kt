@@ -42,9 +42,11 @@ data class PlayerState(
     val holdings: Map<Company, Int> = Company.entries.associateWith { 0 },
     val specialCards: Map<SpecialCardType, Int> = emptyMap(),
     /** Private share-price information cards dealt to this player for the current period. */
-    val informationCards: List<OwnedSharePriceCard> = emptyList()
+    val informationCards: List<OwnedSharePriceCard> = emptyList(),
+    val displayName: String = id.value
 ) {
     init {
+        require(displayName.isNotBlank()) { "Player name cannot be blank." }
         require(cash >= 0) { "Player cash cannot be negative." }
         require(holdings.values.all { it in 0..Company.MAX_SHARES_PER_PLAYER_PER_COMPANY }) {
             "Each company holding must be between 0 and the approved 200-share limit."
