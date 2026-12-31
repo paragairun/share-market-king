@@ -26,6 +26,7 @@ object GameEngine {
                 specialCards = viewer.specialCards.toMap()
             ),
             ownInformationCards = viewer.informationCards.toList(),
+            ownDealtCards = viewer.dealtCards.toList(),
             ownTransactionHistory = state.transactionHistory.filter { it.playerId == viewerId },
             leadership = Company.entries.associateWith { leadership(state, it) },
             pendingRightsIssue = state.pendingRightsIssue,
@@ -64,6 +65,48 @@ object GameEngine {
             transactionsRemainingByPlayer = state.players.associate { it.id to 1 },
             shareRoleThresholds = seedRoleThresholds(state.players)
         )
+    }
+
+    /** Starts a game by shuffling and dealing one combined deck of all approved card types. */
+    fun startMixedGame(state: GameState, shuffledDeck: List<MixedGameCard>): GameState {
+        require(state.phase == GamePhase.SETUP) { "Only a game in setup can be started." }
+        val expected = MarketCardDecks.mixedCardInstances(state.players.size).associate { it.cardId to it.withoutOwner() }
+        val supplied = shuffledDeck.associate { it.cardId to it.withoutOwner() }
+        require(shuffledDeck.size == expected.size && supplied == expected) {
+            "The mixed deck must contain every approved physical card exactly once."
+        }
+        require(shuffledDeck.all { it.ownerId == null }) { "Cards in the draw deck cannot already have an owner." }
+        val dealt = shuffledDeck.take(state.players.size * 10)
+        val hands = state.players.mapIndexed { index, player ->
+            val hand = dealt.drop(index * 10).take(10).map { it.copy(ownerId = player.id) }
+            val priceCards = hand.mapNotNull { card ->
+                card.sharePriceCard?.let { OwnedSharePriceCard(card.cardId, it, player.id) }
+            }
+            val specials = hand.mapNotNull { it.specialCardType }.groupingBy { it }.eachCount()
+            player.copy(informationCards = priceCards, dealtCards = hand, specialCards = specials)
+        }
+        return state.copy(
+            players = hands,
+            sharePriceDrawPile = emptyList(),
+            sharePriceDiscardPile = emptyList(),
+            mixedCardDrawPile = shuffledDeck.drop(dealt.size),
+            mixedCardDiscardPile = emptyList(),
+            revealedCurrencyCards = emptyList(),
+            phase = GamePhase.BARGAINING,
+            round = 1,
+            activePlayerIndex = state.startingPlayerIndex,
+            transactionsRemainingByPlayer = state.players.associate { it.id to 1 },
+            shareRoleThresholds = seedRoleThresholds(state.players)
+        )
+    }
+
+    /** Currency settlement uses only the currency cards actually dealt to players. */
+    fun applyDealtCurrencyCards(state: GameState): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "Currency cards resolve during settlement only." }
+        require(state.settlementCardReview != null) {
+            "Reveal the players' mixed hands before resolving currency cards."
+        }
+        return applyCurrencyCards(state, state.revealedCurrencyCards)
     }
 
     fun apply(state: GameState, command: GameCommand): CommandResult {
@@ -287,14 +330,18 @@ object GameEngine {
         val handCards = state.players.flatMap { it.informationCards }
         if (handCards.isNotEmpty()) {
             require(revealedCards.map { it.cardId }.toSet() == handCards.map { it.cardId }.toSet()) {
-                "Settlement must reveal exactly the cards dealt to players this period."
+                "Settlement must reveal exactly the share-price cards dealt to players this period."
             }
         }
+        val allDealtCards = state.players.flatMap { it.dealtCards }
+        val currencyCards = allDealtCards.mapNotNull { it.currencyCard }
         val players = state.players.map { it.copy(informationCards = emptyList()) }
         val newlyDiscarded = revealedCards.map { SharePriceCardInstance(it.cardId, it.card) }
         return state.copy(
             players = players,
             sharePriceDiscardPile = state.sharePriceDiscardPile + newlyDiscarded,
+            mixedCardDiscardPile = state.mixedCardDiscardPile,
+            revealedCurrencyCards = currencyCards,
             settlementCardReview = SettlementCardReview(revealedCards)
         )
     }
@@ -437,7 +484,13 @@ object GameEngine {
             "Resolve reviewed share-price movements and currency cards first."
         }
         require(!state.specialSettlementEffectsResolved) { "Special settlement effects are already complete." }
-        return state.copy(specialSettlementEffectsResolved = true)
+        val expiredCards = state.players.flatMap { it.dealtCards }.map { it.withoutOwner() }
+        val players = state.players.map { it.copy(dealtCards = emptyList(), specialCards = emptyMap()) }
+        return state.copy(
+            players = players,
+            mixedCardDiscardPile = state.mixedCardDiscardPile + expiredCards,
+            specialSettlementEffectsResolved = true
+        )
     }
 
     fun recordMarketHistory(state: GameState): GameState {
@@ -492,6 +545,63 @@ object GameEngine {
         state.sharePriceDrawPile + state.sharePriceDiscardPile + state.players.flatMap { player ->
             player.informationCards.map { SharePriceCardInstance(it.cardId, it.card) }
         }
+
+    /** All physical mixed cards available after the current period's hands expire. */
+    fun mixedCardsAvailableForNextPeriod(state: GameState): List<MixedGameCard> =
+        state.mixedCardDrawPile + state.mixedCardDiscardPile
+
+    /** Re-shuffles the complete mixed inventory and privately deals ten cards to each player. */
+    fun beginNextMixedBargainPeriod(state: GameState, shuffledDeck: List<MixedGameCard>): GameState {
+        require(state.phase == GamePhase.SETTLEMENT) { "The previous period must be settled first." }
+        require(state.marketHistory.any { it.bargainPeriod == state.bargainPeriod }) {
+            "Record the completed settlement before starting the next period."
+        }
+        require(state.specialSettlementEffectsResolved) { "Complete settlement effects before starting the next period." }
+        require(state.bargainPeriod < state.configuredBargainPeriods) { "The configured game is complete." }
+        val available = mixedCardsAvailableForNextPeriod(state).associate { it.cardId to it.withoutOwner() }
+        val supplied = shuffledDeck.associate { it.cardId to it.withoutOwner() }
+        require(shuffledDeck.size == available.size && supplied == available && shuffledDeck.all { it.ownerId == null }) {
+            "Next-period mixed deck must preserve every physical card exactly once."
+        }
+        require(shuffledDeck.size >= state.players.size * 10) { "Not enough cards to deal ten cards to every player." }
+        val dealt = shuffledDeck.take(state.players.size * 10)
+        val players = state.players.mapIndexed { index, player ->
+            val hand = dealt.drop(index * 10).take(10).map { it.copy(ownerId = player.id) }
+            val prices = hand.mapNotNull { card ->
+                card.sharePriceCard?.let { OwnedSharePriceCard(card.cardId, it, player.id) }
+            }
+            val specials = hand.mapNotNull { it.specialCardType }.groupingBy { it }.eachCount()
+            player.copy(informationCards = prices, dealtCards = hand, specialCards = specials)
+        }
+        val nextStartingPlayer = (state.startingPlayerIndex + 1) % state.players.size
+        val market = state.market.mapValues { (_, marketState) ->
+            if (marketState.suspendedForPeriod == state.bargainPeriod + 1) marketState
+            else marketState.copy(suspendedForPeriod = null)
+        }
+        return state.copy(
+            bargainPeriod = state.bargainPeriod + 1,
+            round = 1,
+            startingPlayerIndex = nextStartingPlayer,
+            activePlayerIndex = nextStartingPlayer,
+            players = players,
+            mixedCardDrawPile = shuffledDeck.drop(dealt.size),
+            mixedCardDiscardPile = emptyList(),
+            revealedCurrencyCards = emptyList(),
+            sharePriceDrawPile = emptyList(),
+            sharePriceDiscardPile = emptyList(),
+            transactionsRemainingByPlayer = state.players.associate { it.id to 1 },
+            phase = GamePhase.BARGAINING,
+            pendingRightsIssue = null,
+            shareSuspendedCompanies = emptySet(),
+            currencyCardsResolved = false,
+            currencyCardNetPercentage = null,
+            settlementCardReview = null,
+            sharePriceMovementsResolved = false,
+            reviewedSharePriceMovementsApplied = false,
+            specialSettlementEffectsResolved = false,
+            market = market
+        )
+    }
 
     /** Starts the next period using a shuffled permutation supplied by the session layer. */
     fun beginNextBargainPeriod(

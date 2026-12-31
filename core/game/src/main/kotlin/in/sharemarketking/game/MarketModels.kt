@@ -43,6 +43,8 @@ data class PlayerState(
     val specialCards: Map<SpecialCardType, Int> = emptyMap(),
     /** Private share-price information cards dealt to this player for the current period. */
     val informationCards: List<OwnedSharePriceCard> = emptyList(),
+    /** All ten privately dealt cards, including currency and special cards. */
+    val dealtCards: List<MixedGameCard> = emptyList(),
     val displayName: String = id.value
 ) {
     init {
@@ -223,6 +225,7 @@ data class PlayerGameView(
     val configuredBargainPeriods: Int,
     val ownPortfolio: PlayerPortfolioView,
     val ownInformationCards: List<OwnedSharePriceCard>,
+    val ownDealtCards: List<MixedGameCard>,
     val ownTransactionHistory: List<TransactionRecord>,
     val leadership: Map<Company, CompanyLeadership>,
     val pendingRightsIssue: PendingRightsIssue?,
@@ -269,7 +272,12 @@ data class GameState(
     /** Undealt physical cards; the session layer controls shuffle order. */
     val sharePriceDrawPile: List<SharePriceCardInstance> = emptyList(),
     /** Used physical cards awaiting reshuffle at the next Bargain Period. */
-    val sharePriceDiscardPile: List<SharePriceCardInstance> = emptyList()
+    val sharePriceDiscardPile: List<SharePriceCardInstance> = emptyList(),
+    /** Unified draw/discard piles used by the approved mixed-card dealing rules. */
+    val mixedCardDrawPile: List<MixedGameCard> = emptyList(),
+    val mixedCardDiscardPile: List<MixedGameCard> = emptyList(),
+    /** Currency cards revealed from the players' dealt hands for this settlement. */
+    val revealedCurrencyCards: List<CurrencyCard> = emptyList()
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
@@ -298,6 +306,25 @@ data class GameState(
         val discardIds = sharePriceDiscardPile.map { it.cardId }
         require((privateCardIds + drawIds + discardIds).distinct().size == privateCardIds.size + drawIds.size + discardIds.size) {
             "A physical share-price card cannot exist in more than one place."
+        }
+        val mixedHandIds = players.flatMap { it.dealtCards }.map { it.cardId }
+        val mixedDrawIds = mixedCardDrawPile.map { it.cardId }
+        val mixedDiscardIds = mixedCardDiscardPile.map { it.cardId }
+        require((mixedHandIds + mixedDrawIds + mixedDiscardIds).distinct().size == mixedHandIds.size + mixedDrawIds.size + mixedDiscardIds.size) {
+            "A physical mixed-deck card cannot exist in more than one place."
+        }
+        require(players.all { player -> player.dealtCards.all { it.ownerId == player.id } }) {
+            "Every dealt mixed card must belong to its player."
+        }
+        if (phase == GamePhase.BARGAINING && mixedCardDrawPile.isNotEmpty()) {
+            require(players.all { it.dealtCards.size == 10 }) {
+                "Every player must hold exactly ten cards during a mixed-deck Bargain Period."
+            }
+            require(players.all { player ->
+                SpecialCardType.entries.all { type ->
+                    player.cardsOf(type) <= player.dealtCards.count { it.specialCardType == type }
+                }
+            }) { "A player cannot hold more special cards than were dealt to their hand." }
         }
         require(players.all { player -> player.informationCards.all { it.ownerId == player.id } }) {
             "Private information cards must belong to their player."

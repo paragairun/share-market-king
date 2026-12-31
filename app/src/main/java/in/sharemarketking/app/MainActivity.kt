@@ -170,9 +170,9 @@ private fun ShareMarketKingApp() {
                     val players = (1..playerCount).map { number ->
                         PlayerState(PlayerId("player_$number"), displayName = playerNames[number - 1].trim().ifBlank { "Player $number" })
                     }
-                    game = GameEngine.startGame(
+                    game = GameEngine.startMixedGame(
                         GameState(players = players, configuredBargainPeriods = periodCount),
-                        MarketCardDecks.sharePriceCardInstances(players.size).shuffled()
+                        MarketCardDecks.mixedCardInstances(players.size).shuffled()
                     )
                     message = null
                     screen = "handover"
@@ -244,9 +244,7 @@ private fun ShareMarketKingApp() {
                             game = GameEngine.applyReviewedSharePriceMovements(current)
                         },
                         onResolveCurrencyCards = {
-                            game = GameEngine.applyCurrencyCards(
-                                current, MarketCardDecks.currencyCards(current.players.size).shuffled()
-                            )
+                            game = GameEngine.applyDealtCurrencyCards(current)
                         },
                         onPlayShareSuspended = { playerId, company ->
                             when (val result = GameEngine.apply(
@@ -265,8 +263,8 @@ private fun ShareMarketKingApp() {
                             game = finished
                         },
                         onNextPeriod = {
-                            game = GameEngine.beginNextBargainPeriod(
-                                current, GameEngine.sharePriceCardsAvailableForNextPeriod(current).shuffled()
+                            game = GameEngine.beginNextMixedBargainPeriod(
+                                current, GameEngine.mixedCardsAvailableForNextPeriod(current).shuffled()
                             )
                             screen = "handover"
                         }
@@ -978,7 +976,7 @@ private fun TradingScreen(
         }
 
         if (trading) {
-            ActionPanel("YOUR PRIVATE INFORMATION CARDS", "Only the active player should view these cards.") {
+            ActionPanel("YOUR PRIVATE CARDS • 10 DEALT THIS PERIOD", "One mixed hand: share-price, currency and special cards. Private to the active player.") {
                 player.informationCards.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { owned ->
@@ -987,6 +985,23 @@ private fun TradingScreen(
                                 .background(if (move >= 0) Color(0xFFE7F5ED) else Color(0xFFFBEAEC)).padding(10.dp)) {
                                 Text(owned.card.company.displayName, color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 Text(if (move > 0) "+₹" + move else "−₹" + (-move), color = if (move > 0) Green else Red, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                player.dealtCards.filter { it.currencyCard != null || it.specialCardType != null }.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { dealt ->
+                            val currency = dealt.currencyCard
+                            val special = dealt.specialCardType
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                                .background(if ((currency?.percentage ?: 0) >= 0) Color(0xFFE8F1FF) else Color(0xFFFFF0E5)).padding(10.dp)) {
+                                Text(if (currency != null) "CURRENCY" else "SPECIAL CARD", color = Navy, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Text(currency?.let { if (it.percentage > 0) "+10% CASH" else "−10% CASH" }
+                                    ?: special?.name?.replace('_', ' ' ).orEmpty(),
+                                    color = if ((currency?.percentage ?: 0) >= 0) Green else Red,
+                                    fontSize = 13.sp, fontWeight = FontWeight.Black)
                             }
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
