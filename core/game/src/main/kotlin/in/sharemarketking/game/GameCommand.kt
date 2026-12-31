@@ -1,5 +1,8 @@
 package sharemarketking.game
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 sealed interface GameCommand {
     data class Buy(val company: Company, val quantity: Int) : GameCommand
     data class Sell(val company: Company, val quantity: Int) : GameCommand
