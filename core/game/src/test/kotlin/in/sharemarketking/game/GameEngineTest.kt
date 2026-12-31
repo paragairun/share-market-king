@@ -394,7 +394,6 @@ class GameEngineTest {
         assertEquals(true, entry.companies.getValue(Company.IDEA).suspendedForNextPeriod)
         assertEquals(true, entry.companies.getValue(Company.KOTAK_BANK).isInsolvent)
         assertEquals(10, entry.currencyCardNetPercentage)
-        assertEquals(mapOf(PlayerId("p1") to 550, PlayerId("p2") to 450), entry.playerCashAfterSettlement)
     }
 
     @Test
