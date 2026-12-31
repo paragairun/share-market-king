@@ -124,7 +124,9 @@ data class GameState(
     val configuredBargainPeriods: Int = 9,
     val pendingRightsIssue: PendingRightsIssue? = null,
     /** Companies already assigned a Share Suspended card for the next Bargain Period. */
-    val shareSuspendedCompanies: Set<Company> = emptySet()
+    val shareSuspendedCompanies: Set<Company> = emptySet(),
+    /** Prevents the period's currency cards from being applied more than once. */
+    val currencyCardsResolved: Boolean = false
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
