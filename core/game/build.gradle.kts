@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.2.20"
 }
 
 kotlin {
@@ -11,4 +12,3 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
-apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
