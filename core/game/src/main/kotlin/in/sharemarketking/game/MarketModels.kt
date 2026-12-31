@@ -56,6 +56,33 @@ data class ShareRoleThresholds(
 
 data class CompanyLeadership(val chairman: PlayerId?, val director: PlayerId?)
 
+/** One revealed physical price card, retaining the player whose private hand supplied it. */
+data class OwnedSharePriceCard(
+    val cardId: String,
+    val card: SharePriceCard,
+    val ownerId: PlayerId
+) {
+    init { require(cardId.isNotBlank()) }
+}
+
+data class CompanyCardRemoval(
+    val cardId: String,
+    val removedBy: PlayerId,
+    val chairmanOverride: Boolean
+)
+
+data class SettlementCardReview(
+    val revealedCards: List<OwnedSharePriceCard>,
+    val removals: Map<Company, CompanyCardRemoval> = emptyMap()
+) {
+    init {
+        require(revealedCards.map { it.cardId }.distinct().size == revealedCards.size)
+        require(removals.all { (company, removal) ->
+            revealedCards.any { it.cardId == removal.cardId && it.card.company == company }
+        })
+    }
+}
+
 data class PendingRightsIssue(
     val company: Company,
     val cardholderId: PlayerId,
@@ -136,7 +163,8 @@ data class GameState(
     /** Prevents the period's currency cards from being applied more than once. */
     val currencyCardsResolved: Boolean = false,
     /** Persistent threshold-crossing order; entries disappear immediately below a threshold. */
-    val shareRoleThresholds: Map<Company, Map<PlayerId, ShareRoleThresholds>> = emptyMap()
+    val shareRoleThresholds: Map<Company, Map<PlayerId, ShareRoleThresholds>> = emptyMap(),
+    val settlementCardReview: SettlementCardReview? = null
 ) {
     init {
         require(players.size in 2..10) { "A game requires 2 to 10 players." }
