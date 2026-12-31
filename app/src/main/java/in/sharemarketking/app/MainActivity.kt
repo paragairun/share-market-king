@@ -838,6 +838,16 @@ private fun TradingScreen(
                 }
                 TextButton(onClick = onMarketHistory) { Text("🕘", fontSize = 16.sp) }
             }
+            TickerTape(items = Company.entries.map { company ->
+                val market = state.market.getValue(company)
+                val movement = market.latestMovement ?: 0
+                companyShortName(company) + " ₹" + market.price + "  " + when {
+                    market.isInsolvent -> "✕ INSOLVENT"
+                    movement > 0 -> "▲ +₹" + movement
+                    movement < 0 -> "▼ −₹" + (-movement)
+                    else -> "● FLAT"
+                }
+            }, modifier = Modifier.fillMaxWidth().height(20.dp))
             Spacer(Modifier.height(5.dp))
             Card(
                 Modifier.fillMaxWidth(),
@@ -1031,8 +1041,7 @@ private fun TradingScreen(
         }
 
         when (state.phase) {
-            GamePhase.BARGAINING -> Button(onClick = onPass, Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(49.dp),
-                shape = RoundedCornerShape(11.dp)) { Text("PASS THIS TURN", fontWeight = FontWeight.Bold) }
+            GamePhase.BARGAINING -> GameButton("PASS THIS TURN", modifier = Modifier.padding(horizontal = 16.dp), onClick = onPass)
             GamePhase.SETTLEMENT -> SettlementScreen(state, onBeginReview, onResolveCompanyReview, onApplyReviewedMovements,
                 onResolveCurrencyCards, onPlayShareSuspended, onFinishSettlementEffects, onNextPeriod)
             GamePhase.COMPLETED -> ActionPanel("GAME COMPLETE", "Final wealth leaderboard") {
