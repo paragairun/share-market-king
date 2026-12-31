@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -113,6 +115,7 @@ private fun ShareMarketKingApp() {
     var playerNames by remember { mutableStateOf((1..10).map { "Player $it" }) }
     LaunchedEffect(game) { persistGame(context, game) }
     var selectedCompany by remember { mutableStateOf<Company?>(null) }
+    var selectedHistoryCompany by remember { mutableStateOf<Company?>(null) }
     var tradeType by remember { mutableStateOf("BUY") }
     var quantityText by remember { mutableStateOf("1") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -186,6 +189,7 @@ private fun ShareMarketKingApp() {
                             }
                         },
                         onCompany = { selectedCompany = it; tradeType = "BUY"; quantityText = "1" },
+                        onHistoryCompany = { selectedHistoryCompany = it },
                         onExit = { screen = "home" },
                         onBeginReview = {
                             game = GameEngine.beginSettlementCardReview(current)
@@ -317,6 +321,64 @@ private fun ShareMarketKingApp() {
             dismissButton = { TextButton(onClick = { selectedCompany = null }) { Text("Cancel") } }
         )
     }
+    val historyCompany = selectedHistoryCompany
+    if (state != null && historyCompany != null) {
+        val marketHistory = state.marketHistory.mapNotNull { entry ->
+            entry.companies[historyCompany]?.let { entry.bargainPeriod to it }
+        }
+        val pricePoints = buildList {
+            add(historyCompany.openingPrice)
+            marketHistory.forEach { add(it.second.price) }
+            val currentPrice = state.market.getValue(historyCompany).price
+            if (lastOrNull() != currentPrice) add(currentPrice)
+        }
+        AlertDialog(
+            onDismissRequest = { selectedHistoryCompany = null },
+            title = { Text(historyCompany.displayName + " — Price History", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Opening ₹${historyCompany.openingPrice}   •   Current ₹${state.market.getValue(historyCompany).price}")
+                    if (pricePoints.size > 1) {
+                        val low = pricePoints.minOrNull() ?: 0
+                        val high = pricePoints.maxOrNull() ?: 0
+                        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+                            val span = (high - low).coerceAtLeast(1).toFloat()
+                            val xStep = if (pricePoints.size > 1) size.width / (pricePoints.size - 1) else 0f
+                            val points = pricePoints.mapIndexed { index, price ->
+                                Offset(index * xStep, size.height - ((price - low) / span) * (size.height - 12.dp.toPx()) - 6.dp.toPx())
+                            }
+                            for (index in 0 until points.lastIndex) {
+                                drawLine(Green, points[index], points[index + 1], strokeWidth = 4.dp.toPx())
+                            }
+                            points.forEach { drawCircle(Navy, radius = 4.dp.toPx(), center = it) }
+                        }
+                        Text("Low ₹$low   •   High ₹$high", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Price history will appear after the first settlement.", color = Color.Gray)
+                    }
+                    marketHistory.asReversed().forEach { (period, record) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Period $period")
+                            Text(
+                                "₹${record.price}  " + when {
+                                    record.isInsolvent -> "• Insolvent"
+                                    record.suspendedForNextPeriod -> "• Suspended next period"
+                                    record.movement > 0 -> "• +₹${record.movement}"
+                                    record.movement < 0 -> "• −₹${-record.movement}"
+                                    else -> "• No change"
+                                },
+                                color = if (record.isInsolvent) Red else Navy
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedHistoryCompany = null }) { Text("Close") }
+            }
+        )
+    }
+
     val confirmedTrade = transactionConfirmation
     if (confirmedTrade != null) {
         AlertDialog(
@@ -759,14 +821,12 @@ private fun TradingScreen(
             val holding = player.sharesIn(company)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                enabled = state.phase == GamePhase.BARGAINING && rightsOffer == null,
-                onClick = { onCompany(company) }
+                colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(15.dp),
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(company.displayName, color = Navy, fontWeight = FontWeight.Bold)
@@ -780,6 +840,13 @@ private fun TradingScreen(
                             color = if (market.isInsolvent) Red else if (movement > 0) Green else if (movement < 0) Red else Color.Gray,
                             style = MaterialTheme.typography.labelMedium
                         )
+                    }
+                    Column {
+                        TextButton(onClick = { onHistoryCompany(company) }) { Text("History") }
+                        TextButton(
+                            onClick = { onCompany(company) },
+                            enabled = state.phase == GamePhase.BARGAINING && rightsOffer == null
+                        ) { Text("Trade") }
                     }
                 }
             }
