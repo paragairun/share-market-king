@@ -370,10 +370,11 @@ class GameEngineTest {
 
 
     @Test
-    fun `market history records public prices movements suspension and post currency cash`() {
+    fun `market history records public prices movements suspension and currency result`() {
         val settlement = game().copy(
             phase = GamePhase.SETTLEMENT,
             currencyCardsResolved = true,
+            currencyCardNetPercentage = 10,
             players = listOf(PlayerState(PlayerId("p1"), cash = 550), PlayerState(PlayerId("p2"), cash = 450)),
             market = Company.entries.associateWith { company ->
                 when (company) {
@@ -383,10 +384,7 @@ class GameEngineTest {
                 }
             }
         )
-        val recorded = GameEngine.recordMarketHistory(
-            settlement,
-            listOf(CurrencyCard.POSITIVE_TEN, CurrencyCard.NEGATIVE_TEN, CurrencyCard.POSITIVE_TEN)
-        )
+        val recorded = GameEngine.recordMarketHistory(settlement)
         val entry = recorded.marketHistory.single()
         assertEquals(1, entry.bargainPeriod)
         assertEquals(15, entry.companies.getValue(Company.IDEA).price)
@@ -400,12 +398,12 @@ class GameEngineTest {
     fun `market history requires currency resolution and prevents duplicate period records`() {
         val settlement = game().copy(phase = GamePhase.SETTLEMENT)
         kotlin.test.assertFailsWith<IllegalArgumentException> {
-            GameEngine.recordMarketHistory(settlement, emptyList())
+            GameEngine.recordMarketHistory(settlement)
         }
-        val resolved = settlement.copy(currencyCardsResolved = true)
-        val recorded = GameEngine.recordMarketHistory(resolved, emptyList())
+        val resolved = settlement.copy(currencyCardsResolved = true, currencyCardNetPercentage = 0)
+        val recorded = GameEngine.recordMarketHistory(resolved)
         kotlin.test.assertFailsWith<IllegalArgumentException> {
-            GameEngine.recordMarketHistory(recorded, emptyList())
+            GameEngine.recordMarketHistory(recorded)
         }
     }
 }
