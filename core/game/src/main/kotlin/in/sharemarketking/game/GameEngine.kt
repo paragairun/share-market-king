@@ -335,12 +335,12 @@ object GameEngine {
         }
         val allDealtCards = state.players.flatMap { it.dealtCards }
         val currencyCards = allDealtCards.mapNotNull { it.currencyCard }
-        val players = state.players.map { it.copy(informationCards = emptyList(), dealtCards = emptyList(), specialCards = emptyMap()) }
+        val players = state.players.map { it.copy(informationCards = emptyList()) }
         val newlyDiscarded = revealedCards.map { SharePriceCardInstance(it.cardId, it.card) }
         return state.copy(
             players = players,
             sharePriceDiscardPile = state.sharePriceDiscardPile + newlyDiscarded,
-            mixedCardDiscardPile = state.mixedCardDiscardPile + allDealtCards.map { it.withoutOwner() },
+            mixedCardDiscardPile = state.mixedCardDiscardPile,
             revealedCurrencyCards = currencyCards,
             settlementCardReview = SettlementCardReview(revealedCards)
         )
@@ -484,7 +484,13 @@ object GameEngine {
             "Resolve reviewed share-price movements and currency cards first."
         }
         require(!state.specialSettlementEffectsResolved) { "Special settlement effects are already complete." }
-        return state.copy(specialSettlementEffectsResolved = true)
+        val expiredCards = state.players.flatMap { it.dealtCards }.map { it.withoutOwner() }
+        val players = state.players.map { it.copy(dealtCards = emptyList(), specialCards = emptyMap()) }
+        return state.copy(
+            players = players,
+            mixedCardDiscardPile = state.mixedCardDiscardPile + expiredCards,
+            specialSettlementEffectsResolved = true
+        )
     }
 
     fun recordMarketHistory(state: GameState): GameState {
