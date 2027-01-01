@@ -11,7 +11,7 @@ This document records the approved baseline. The original ToySmart rulebook and 
 - Android portrait game; English, Hindi and Gujarati.
 - Modes: offline Pass & Play, single player against AI, and online multiplayer.
 - 2–10 players. Default game length: 9 Bargain Periods; host chooses 3–15.
-- Each player starts with ₹500 and zero shares.
+- Each player starts with ₹700 and zero shares.
 - Maximum holding: 200 shares per player per company.
 - All original amounts and quantities are scaled down by 1,000, except Rights Issue price, which remains ₹10.
 - Trading is through the broker only; no direct player-to-player trades.

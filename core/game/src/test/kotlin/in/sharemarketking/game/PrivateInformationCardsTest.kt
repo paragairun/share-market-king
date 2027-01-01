@@ -76,7 +76,7 @@ class PrivateInformationCardsTest {
         assertEquals(listOf("Aarav", "Mira", "Dev"), viewer.players.map { it.displayName })
         assertEquals(10, viewer.ownInformationCards.size)
         assertTrue(viewer.ownInformationCards.all { it.ownerId == PlayerId("p2") })
-        assertEquals(500, viewer.ownPortfolio.cash)
+        assertEquals(700, viewer.ownPortfolio.cash)
         assertEquals(Company.entries.associateWith { 0 }, viewer.ownPortfolio.holdings)
         assertEquals(emptyList(), viewer.ownTransactionHistory)
     }

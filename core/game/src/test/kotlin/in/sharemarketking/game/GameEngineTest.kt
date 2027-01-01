@@ -34,7 +34,7 @@ class GameEngineTest {
     @Test
     fun `buy deducts cash and adds shares`() {
         val result = assertIs<CommandResult.Accepted>(GameEngine.apply(game(), GameCommand.Buy(Company.IDEA, 10)))
-        assertEquals(400, result.state.players[0].cash)
+        assertEquals(600, result.state.players[0].cash)
         assertEquals(10, result.state.players[0].sharesIn(Company.IDEA))
         assertEquals(PlayerId("p2"), result.state.players[result.state.activePlayerIndex].id)
     }
@@ -77,7 +77,7 @@ class GameEngineTest {
         assertEquals(listOf(1L, 2L, 3L), state.transactionHistory.map { it.id })
         assertEquals(-100, buy.cashDelta)
         assertEquals(40, sell.cashDelta)
-        assertEquals(440, state.players[0].cash)
+        assertEquals(640, state.players[0].cash)
         assertEquals(6, state.players[0].sharesIn(Company.IDEA))
     }
 
@@ -97,7 +97,7 @@ class GameEngineTest {
             PlayerState(PlayerId("p2"))
         ))
         val result = assertIs<CommandResult.Accepted>(GameEngine.apply(initial, GameCommand.PlayLoanStockMatured))
-        assertEquals(600, result.state.players[0].cash)
+        assertEquals(800, result.state.players[0].cash)
         assertEquals(0, result.state.players[0].cardsOf(SpecialCardType.LOAN_STOCK_MATURED))
         assertEquals(0, result.state.transactionsRemainingByPlayer[PlayerId("p1")])
         val record = result.state.transactionHistory.single()

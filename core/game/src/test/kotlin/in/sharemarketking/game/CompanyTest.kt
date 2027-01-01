@@ -13,6 +13,11 @@ class CompanyTest {
     }
 
     @Test
+    fun `new players start with 700 rupees`() {
+        assertEquals(700, PlayerState(PlayerId("starting-cash-test")).cash)
+    }
+
+    @Test
     fun `all approved companies and share limit are represented`() {
         assertEquals(7, Company.entries.size)
         assertEquals(200, Company.MAX_SHARES_PER_PLAYER_PER_COMPANY)
