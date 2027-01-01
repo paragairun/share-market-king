@@ -259,11 +259,34 @@ fun RemotePlayerScreen(
     }
 
     selectedCompany?.let { company ->
+        var companyMenuExpanded by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { selectedCompany = null },
-            title = { Text(company.displayName, color = FloorInk, fontWeight = FontWeight.Black) },
+            title = { Text("BUY / SELL SHARES", color = FloorInk, fontWeight = FontWeight.Black) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box {
+                        OutlinedButton(
+                            onClick = { companyMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("STOCK  •  ${company.displayName}")
+                        }
+                        DropdownMenu(
+                            expanded = companyMenuExpanded,
+                            onDismissRequest = { companyMenuExpanded = false }
+                        ) {
+                            Company.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.displayName) },
+                                    onClick = {
+                                        selectedCompany = option
+                                        companyMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Text("MARKET PRICE  ₹${view.market.getValue(company).price}", color = FloorInk, fontWeight = FontWeight.Bold)
                     Text("YOUR HOLDING  ${view.ownPortfolio.holdings[company] ?: 0} shares", color = FloorMuted)
                     OutlinedTextField(quantity, { quantity = it.filter(Char::isDigit).take(3) }, label = { Text("Quantity") })
