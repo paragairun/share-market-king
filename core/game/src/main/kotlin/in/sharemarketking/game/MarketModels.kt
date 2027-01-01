@@ -196,9 +196,15 @@ data class MarketHistoryEntry(
     }
 }
 
-/** Public identity only; other players' portfolios and private cards are not included. */
+/** Public identity and share holdings; cash, cards and personal history remain private. */
 @Serializable
-data class PlayerIdentityView(val id: PlayerId, val displayName: String)
+data class PlayerIdentityView(
+    val id: PlayerId,
+    val displayName: String,
+    val holdings: Map<Company, Int> = Company.entries.associateWith { 0 }
+) {
+    fun sharesIn(company: Company): Int = holdings[company] ?: 0
+}
 
 /** The requesting player's private portfolio projection. */
 @Serializable
