@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.wifi.p2p.WifiP2pDevice
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,10 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import sharemarketking.app.Gold
+import sharemarketking.app.BoardFeltBrush
+import sharemarketking.app.GameButton
 import sharemarketking.game.GameEngine
 import sharemarketking.game.GamePhase
 import sharemarketking.game.GameState
@@ -115,19 +120,23 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        Modifier.fillMaxSize().background(BoardFeltBrush).verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("LOCAL MULTIPLAYER", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
-        Text("Play together on 2–10 phones. One phone hosts and controls the authoritative game.")
+        Text("SHARE MARKET", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Text("KING", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        Text("LOCAL MULTIPLAYER", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+        Text("Play together on 2–10 phones. The host keeps the authoritative game; every player gets their own private hand.", color = Color(0xFFD2DCE8))
 
         when (mode) {
             "choose" -> {
-                Button(onClick = { mode = "host" }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Host a new game")
-                }
-                OutlinedButton(onClick = { mode = "join" }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Join a game")
+                Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFFFBF3E1)), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("START A LOCAL GAME", color = Color(0xFF1C2430), fontWeight = FontWeight.Black)
+                        Text("Create a room and invite nearby players, or join a room hosted on another phone.", color = Color(0xFF566174), fontSize = 12.sp)
+                        GameButton("CREATE GAME", onClick = { mode = "host" })
+                        OutlinedButton(onClick = { mode = "join" }, modifier = Modifier.fillMaxWidth()) { Text("JOIN GAME") }
+                    }
                 }
             }
             "host" -> {
