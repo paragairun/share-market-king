@@ -85,4 +85,21 @@ class HostSessionTest {
         assertEquals("COMMAND_ID_REUSED", reused.rejectionCode)
         assertEquals(1L, session.currentRevision())
     }
+
+    @Test
+    fun hostCommandsAndHostOnlyTransitionsShareOneRevisionedState() {
+        val state = startedState()
+        val host = state.players[state.activePlayerIndex].id
+        val session = HostSession(state)
+
+        val reply = session.submitHostCommand("host-pass", host, GameCommand.Pass)
+        assertTrue(reply.accepted)
+        assertEquals(1L, session.currentRevision())
+        assertEquals(session.viewFor(host), reply.playerView)
+
+        val transitioned = session.applyHostTransition { it.copy(round = 2) }
+        assertEquals(2, transitioned.round)
+        assertEquals(2L, session.currentRevision())
+        assertEquals(transitioned, session.hostStateSnapshot())
+    }
 }

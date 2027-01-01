@@ -9,10 +9,11 @@ import sharemarketking.game.GameState
 import sharemarketking.game.PlayerId
 
 /**
- * In-memory authoritative session core. Android transports (Wi-Fi Direct or local
- * Wi-Fi) deliver envelopes here; they do not own or mutate game state themselves.
+ * In-memory authoritative session core. Android transports deliver authenticated
+ * commands here; they never own or mutate game state themselves.
  *
- * This class intentionally exposes only PlayerGameView projections to callers.
+ * Only player-scoped projections are exposed to remote peers. The host-only state
+ * accessors are intended for the host device's local game UI and are never serialized.
  */
 class HostSession(initialState: GameState) {
     private var state: GameState = initialState
@@ -24,6 +25,32 @@ class HostSession(initialState: GameState) {
 
     @Synchronized
     fun viewFor(playerId: PlayerId) = GameEngine.viewForPlayer(state, playerId)
+
+    /** Host-device-only state for rendering the existing full-information host UI. */
+    @Synchronized
+    fun hostStateSnapshot(): GameState = state
+
+    /** Applies a host-device action through the same authoritative command path as remote players. */
+    @Synchronized
+    fun submitHostCommand(commandId: String, hostPlayerId: PlayerId, command: GameCommand): SessionReply =
+        submit(ClientCommandEnvelope(commandId, hostPlayerId, command))
+
+    /**
+     * Applies a host-only phase transition that is already implemented by GameEngine
+     * but is not a player trading command (for example, settlement orchestration).
+     */
+    @Synchronized
+    fun applyHostTransition(transform: (GameState) -> GameState): GameState {
+        val updated = transform(state)
+        require(updated.players.map { it.id } == state.players.map { it.id }) {
+            "A host transition cannot add, remove or reorder players."
+        }
+        if (updated != state) {
+            state = updated
+            revision += 1
+        }
+        return state
+    }
 
     /** Public-only market projection for a TV or shared Trading Floor screen. */
     @Synchronized
@@ -59,12 +86,7 @@ class HostSession(initialState: GameState) {
         val cached = processedCommands[envelope.commandId]
         if (cached != null) {
             if (cached.first == envelope) return cached.second
-            return reply(
-                envelope.commandId,
-                accepted = false,
-                rejectionCode = "COMMAND_ID_REUSED",
-                actorId = envelope.actorId
-            )
+            return reply(envelope.commandId, false, "COMMAND_ID_REUSED", envelope.actorId)
         }
 
         if (state.players.none { it.id == envelope.actorId }) {
@@ -81,18 +103,13 @@ class HostSession(initialState: GameState) {
                 revision += 1
                 reply(envelope.commandId, true, null, envelope.actorId)
             }
-            is CommandResult.Rejected -> reply(
-                envelope.commandId,
-                false,
-                result.reason.name,
-                envelope.actorId
-            )
+            is CommandResult.Rejected -> reply(envelope.commandId, false, result.reason.name, envelope.actorId)
         }
         return cache(envelope, response)
     }
 
-    private fun isAuthorized(actorId: PlayerId, command: GameCommand): Boolean {
-        return when (command) {
+    private fun isAuthorized(actorId: PlayerId, command: GameCommand): Boolean =
+        when (command) {
             is GameCommand.ResolveCompanyCardReview -> {
                 val leadership = GameEngine.leadership(state, command.company)
                 when {
@@ -107,7 +124,6 @@ class HostSession(initialState: GameState) {
                     command.playerId == actorId
             else -> state.players.getOrNull(state.activePlayerIndex)?.id == actorId
         }
-    }
 
     private fun reply(
         commandId: String,
