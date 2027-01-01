@@ -56,8 +56,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Assemble Android debug app
-        run: gradle :app:assembleDebug
+      - name: Assemble Android debug apps
+        run: |
+          gradle :app:assembleDebug
+          gradle :tv:assembleDebug
+
+      - name: Upload installable Android TV companion APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: share-market-king-tv-test-apk
+          path: tv/build/outputs/apk/debug/tv-debug.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
