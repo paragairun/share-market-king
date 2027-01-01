@@ -108,8 +108,8 @@ class AuthenticatedSessionGatewayTest {
         assertNotNull(gateway.authenticate("socket-old", RoomProof.create(p2, firstChallenge), 1_001))
         gateway.disconnect("socket-old", 2_000)
 
-        val reconnectChallenge = gateway.issueChallenge("socket-new", "p2", 3_000)
-        assertNotNull(gateway.authenticate("socket-new", RoomProof.create(p2, reconnectChallenge), 61_999))
+        val reconnectChallenge = gateway.issueChallenge("socket-new", "p2", 61_000)
+        assertNotNull(gateway.authenticate("socket-new", RoomProof.create(p2, reconnectChallenge), 61_001))
         gateway.disconnect("socket-new", 62_000)
         assertEquals(listOf(PlayerId("p2")), gateway.expireDisconnectedPlayers(122_000))
 
