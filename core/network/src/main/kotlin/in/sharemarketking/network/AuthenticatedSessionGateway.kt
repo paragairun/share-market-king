@@ -7,9 +7,7 @@ import java.util.UUID
 
 /**
  * Binds authenticated transport connections to game identities.
- *
- * Callers must pass only a connection ID obtained from the transport. They must
- * never deserialize an actor/player ID from a client command and trust it.
+ * Callers must pass only connection IDs obtained from the transport.
  */
 class AuthenticatedSessionGateway(
     private val session: HostSession,
@@ -43,11 +41,7 @@ class AuthenticatedSessionGateway(
 
     /** Returns a private player snapshot only after successful connection authentication. */
     @Synchronized
-    fun authenticate(
-        connectionId: String,
-        proof: String,
-        nowMillis: Long
-    ): AuthenticatedPlayerSnapshot? {
+    fun authenticate(connectionId: String, proof: String, nowMillis: Long): AuthenticatedPlayerSnapshot? {
         val challenge = pendingChallenges.remove(connectionId) ?: return null
         val playerId = authenticator.authenticate(challenge, proof, nowMillis)?.let(::PlayerId) ?: return null
         if (connectionId in playerByConnection || connectionByPlayer.containsKey(playerId)) return null
@@ -80,11 +74,10 @@ class AuthenticatedSessionGateway(
         return reply
     }
 
-    /**
-     * Expires reconnect windows and auto-passes an expired player if their turn is
-     * currently active. Expired players are also auto-passed if their turn becomes
-     * active after a later command.
-     */
+    /** Snapshot of authenticated socket-to-player bindings for per-player update fan-out. */
+    @Synchronized
+    fun authenticatedConnections(): Map<String, PlayerId> = playerByConnection.toMap()
+
     @Synchronized
     fun expireDisconnectedPlayers(nowMillis: Long): List<PlayerId> {
         val newlyExpired = reconnectWindow.expire(nowMillis).map(::PlayerId)
