@@ -1,0 +1,271 @@
+package sharemarketking.app.network
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.wifi.p2p.WifiP2pDevice
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import sharemarketking.game.GameEngine
+import sharemarketking.game.GameState
+import sharemarketking.game.MarketCardDecks
+import sharemarketking.game.PlayerId
+import sharemarketking.game.PlayerState
+
+@Composable
+fun MultiplayerRoomScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var mode by remember { mutableStateOf("choose") }
+    var playerCount by remember { mutableStateOf("2") }
+    var periods by remember { mutableStateOf("9") }
+    var names by remember { mutableStateOf((1..10).map { "Player $it" }) }
+    var invite by remember { mutableStateOf("") }
+    var roomInvites by remember { mutableStateOf<Map<PlayerId, String>>(emptyMap()) }
+    var peers by remember { mutableStateOf<List<WifiP2pDevice>>(emptyList()) }
+    var selectedPeer by remember { mutableStateOf<WifiP2pDevice?>(null) }
+    var coordinator by remember { mutableStateOf<LocalMultiplayerCoordinator?>(null) }
+    var hostState by remember { mutableStateOf<GameState?>(null) }
+    var playerView by remember { mutableStateOf<sharemarketking.game.PlayerGameView?>(null) }
+    var myPlayerId by remember { mutableStateOf<PlayerId?>(null) }
+    var connected by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val permissions = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results.values.all { it }
+        if (!granted) error = "Nearby-device permission is required for Wi-Fi Direct multiplayer."
+        else status = "Permission granted. Continue."
+    }
+
+    fun requestPermissions(onGranted: () -> Unit) {
+        val required = LocalMultiplayerCoordinator.requiredRuntimePermissions()
+        val missing = required.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) onGranted()
+        else permissions.launch(missing.toTypedArray())
+    }
+
+    fun disposeCoordinator() {
+        coordinator?.close()
+        coordinator = null
+        connected = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { disposeCoordinator() }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("LOCAL MULTIPLAYER", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        Text("Play together on 2–10 phones. One phone hosts and controls the authoritative game.")
+
+        when (mode) {
+            "choose" -> {
+                Button(onClick = { mode = "host" }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Host a new game")
+                }
+                OutlinedButton(onClick = { mode = "join" }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Join a game")
+                }
+            }
+            "host" -> {
+                Text("HOST SETUP")
+                OutlinedTextField(
+                    value = playerCount,
+                    onValueChange = { playerCount = it.filter(Char::isDigit).take(2) },
+                    label = { Text("Total players (2–10)") }
+                )
+                OutlinedTextField(
+                    value = periods,
+                    onValueChange = { periods = it.filter(Char::isDigit).take(2) },
+                    label = { Text("Bargain periods (3–15)") }
+                )
+                val count = (playerCount.toIntOrNull() ?: 2).coerceIn(2, 10)
+                (0 until count).forEach { index ->
+                    OutlinedTextField(
+                        value = names[index],
+                        onValueChange = { value -> names = names.toMutableList().also { it[index] = value.take(24) } },
+                        label = { Text(if (index == 0) "Host player" else "Player ${index + 1}") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Button(onClick = {
+                    requestPermissions {
+                        runCatching {
+                            val players = (0 until count).map { index ->
+                                PlayerState(
+                                    PlayerId("player_${index + 1}"),
+                                    displayName = names[index].trim().ifBlank { "Player ${index + 1}" }
+                                )
+                            }
+                            val initial = GameEngine.startMixedGame(
+                                GameState(
+                                    players = players,
+                                    configuredBargainPeriods = (periods.toIntOrNull() ?: 9).coerceIn(3, 15)
+                                ),
+                                MarketCardDecks.mixedCardInstances(players.size).shuffled()
+                            )
+                            val hostId = players.first().id
+                            val newCoordinator = LocalMultiplayerCoordinator.host(context, object : LocalMultiplayerCoordinator.Listener {
+                                override fun onPeersAvailable(value: List<WifiP2pDevice>) { peers = value }
+                                override fun onConnected() { connected = true; status = "Host room is ready for players." }
+                                override fun onDisconnected() { connected = false; status = "A player disconnected. Reconnect within 60 seconds." }
+                                override fun onHostStateChanged(state: GameState, revision: Long) {
+                                    hostState = state
+                                    playerView = GameEngine.viewForPlayer(state, hostId)
+                                }
+                                override fun onError(message: String) { error = message }
+                            })
+                            val room = newCoordinator.startHosting(initial, hostId)
+                            coordinator = newCoordinator
+                            hostState = initial
+                            myPlayerId = hostId
+                            playerView = GameEngine.viewForPlayer(initial, hostId)
+                            roomInvites = room.invitations
+                            mode = "hostRoom"
+                            status = "Room created. Share each player's private invitation."
+                        }.onFailure { error = it.message ?: "Could not create the room." }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Create room") }
+            }
+            "hostRoom" -> {
+                Text(if (connected) "HOST • PHONE LINK ACTIVE" else "HOST • WAITING FOR PLAYERS")
+                status?.let { Text(it) }
+                Text("Share the correct invitation with each player:")
+                roomInvites.forEach { (playerId, code) ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(playerView?.players?.firstOrNull { it.id == playerId }?.displayName ?: playerId.value)
+                            Text(code)
+                            TextButton(onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Share Market King invitation", code))
+                                status = "Invitation copied. Send it only to that player."
+                            }) { Text("Copy invitation") }
+                        }
+                    }
+                }
+                Button(onClick = { coordinator?.requestPeers() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Refresh nearby phones")
+                }
+                peers.forEach { peer ->
+                    OutlinedButton(onClick = {
+                        requestPermissions { coordinator?.joinPeer(peer.deviceAddress) }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Connect ${peer.deviceName}")
+                    }
+                }
+                playerView?.let { view ->
+                    RemotePlayerScreen(
+                        view = view,
+                        connected = true,
+                        message = error,
+                        onCommand = { command ->
+                            runCatching { coordinator?.submitHostCommand(command) }
+                                .onFailure { error = it.message }
+                        },
+                        onLeave = { disposeCoordinator(); mode = "choose" }
+                    )
+                }
+            }
+            "join" -> {
+                Text("JOIN A GAME")
+                OutlinedTextField(
+                    value = invite,
+                    onValueChange = { invite = it.trim() },
+                    label = { Text("Paste your private invitation") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(onClick = {
+                    requestPermissions {
+                        runCatching {
+                            val newCoordinator = LocalMultiplayerCoordinator.join(
+                                context, invite,
+                                object : LocalMultiplayerCoordinator.Listener {
+                                    override fun onPeersAvailable(value: List<WifiP2pDevice>) { peers = value }
+                                    override fun onConnected() { connected = true; status = "Authenticated with host." }
+                                    override fun onDisconnected() { connected = false; status = "Disconnected. Reconnect within 60 seconds." }
+                                    override fun onPlayerView(view: sharemarketking.game.PlayerGameView, revision: Long) {
+                                        playerView = view
+                                        myPlayerId = view.viewerId
+                                    }
+                                    override fun onError(message: String) { error = message }
+                                }
+                            )
+                            coordinator = newCoordinator
+                            newCoordinator.startJoining()
+                            mode = "joining"
+                            status = "Searching for the host phone…"
+                        }.onFailure { error = it.message ?: "Invitation is invalid." }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Find host") }
+            }
+            "joining" -> {
+                Text(status ?: "Searching for host…")
+                Button(onClick = { coordinator?.requestPeers() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Refresh nearby phones")
+                }
+                peers.forEach { peer ->
+                    OutlinedButton(onClick = {
+                        selectedPeer = peer
+                        coordinator?.joinPeer(peer.deviceAddress)
+                        status = "Connecting to ${peer.deviceName}…"
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Join ${peer.deviceName}")
+                    }
+                }
+                playerView?.let { view ->
+                    RemotePlayerScreen(
+                        view = view,
+                        connected = connected,
+                        message = error,
+                        onCommand = { command ->
+                            runCatching { coordinator?.submit(command) }
+                                .onFailure { error = it.message }
+                        },
+                        onLeave = { disposeCoordinator(); mode = "choose"; playerView = null }
+                    )
+                }
+            }
+        }
+
+        error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = {
+            disposeCoordinator()
+            onBack()
+        }) { Text("Back") }
+    }
+}
