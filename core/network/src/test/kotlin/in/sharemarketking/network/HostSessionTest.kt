@@ -6,6 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import sharemarketking.game.Company
 import sharemarketking.game.GameCommand
 import sharemarketking.game.GameEngine
 import sharemarketking.game.GameState
@@ -78,7 +79,7 @@ class HostSessionTest {
         val session = HostSession(state)
         session.submit(ClientCommandEnvelope("same-id", actor, GameCommand.Pass))
 
-        val reused = session.submit(ClientCommandEnvelope("same-id", actor, GameCommand.Pass))
+        val reused = session.submit(ClientCommandEnvelope("same-id", actor, GameCommand.Buy(Company.IDEA, 1)))
 
         assertFalse(reused.accepted)
         assertEquals("COMMAND_ID_REUSED", reused.rejectionCode)
