@@ -56,6 +56,9 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
     var connected by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var tvAvailable by remember { mutableStateOf(false) }
+    val tvController = remember(context) { TvTradingFloorController(context) { tvAvailable = it } }
+    DisposableEffect(tvController) { onDispose { tvController.close() } }
 
     val permissions = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -145,6 +148,7 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                                 override fun onHostStateChanged(state: GameState, revision: Long) {
                                     hostState = state
                                     playerView = GameEngine.viewForPlayer(state, hostId)
+                                    coordinator?.currentPublicTradingFloor()?.let(tvController::update)
                                 }
                                 override fun onError(message: String) { error = message }
                             })
@@ -153,6 +157,7 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                             hostState = initial
                             myPlayerId = hostId
                             playerView = GameEngine.viewForPlayer(initial, hostId)
+                            coordinator?.currentPublicTradingFloor()?.let(tvController::update)
                             roomInvites = room.invitations
                             mode = "hostRoom"
                             status = "Room created. Share each player's private invitation."
@@ -162,6 +167,7 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
             }
             "hostRoom" -> {
                 Text(if (connected) "HOST • PHONE LINK ACTIVE" else "HOST • WAITING FOR PLAYERS")
+                Text(if (tvAvailable) "TV Trading Floor connected" else "No Android presentation display detected. The game can continue without TV.")
                 status?.let { Text(it) }
                 Text("Share the correct invitation with each player:")
                 roomInvites.forEach { (playerId, code) ->
