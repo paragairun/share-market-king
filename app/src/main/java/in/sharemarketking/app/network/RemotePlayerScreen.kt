@@ -200,7 +200,7 @@ fun RemotePlayerScreen(
                         }
                         Button(onClick = {
                             val choice = reviewSelections[company]
-                            onCommand(GameCommand.ResolveCompanyCardReview(company, if (director) choice else null, if (chairman) choice else null))
+                            onCommand(GameCommand.ResolveCompanyCardReview(company = company, directorRemovalCardId = if (director) choice else null, chairmanRemovalCardId = if (chairman) choice else null))
                         }) { Text("SUBMIT ${company.displayName} REVIEW") }
                     }
                 }
@@ -228,8 +228,8 @@ fun RemotePlayerScreen(
             if (view.ownTransactionHistory.isEmpty()) Text("No transactions yet.", color = FloorMuted)
             view.ownTransactionHistory.asReversed().forEach { record ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${record.type} • ${record.company.displayName} ×${record.quantity}", color = FloorInk, fontSize = 10.sp)
-                    Text("₹${record.cashChange}", color = if (record.cashChange >= 0) FloorGreen else FloorRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${record.type} • ${record.company?.displayName ?: "Market"} ×${record.quantity}", color = FloorInk, fontSize = 10.sp)
+                    Text("₹${record.cashDelta}", color = if (record.cashDelta >= 0) FloorGreen else FloorRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
