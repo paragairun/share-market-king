@@ -262,6 +262,7 @@ class WifiDirectTransport(
     }
 
     private fun closeAllConnections() {
+        clientConnecting.set(false)
         connections.entries.toList().forEach { (connectionId, connected) ->
             if (connections.remove(connectionId, connected)) {
                 outputStreams.remove(connectionId)
