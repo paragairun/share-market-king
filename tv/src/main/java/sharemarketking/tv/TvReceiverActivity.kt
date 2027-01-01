@@ -73,7 +73,17 @@ class TvReceiverActivity : Activity() {
                 while (!socketServer.isClosed) {
                     val client = socketServer.accept()
                     activeSocket = client
-                    handleClient(client)
+                    try {
+                        handleClient(client)
+                    } catch (failure: Throwable) {
+                        runOnUiThread {
+                            if (!isFinishing) {
+                                statusText.text = "Connection ended. Ready for another phone connection."
+                                pinText.visibility = View.VISIBLE
+                                marketContent.removeAllViews()
+                            }
+                        }
+                    }
                 }
             } catch (failure: Throwable) {
                 if (!isFinishing) runOnUiThread {

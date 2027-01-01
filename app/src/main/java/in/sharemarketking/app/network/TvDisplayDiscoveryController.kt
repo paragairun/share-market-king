@@ -30,6 +30,7 @@ class TvDisplayDiscoveryController(
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var socket: Socket? = null
     private var writer: BufferedWriter? = null
+    private var latestFloor: PublicTradingFloorView? = null
     private val sendLock = Any()
 
     fun discover() {
@@ -99,6 +100,7 @@ class TvDisplayDiscoveryController(
                     socket = candidate
                     writer = output
                 }
+                latestFloor?.let(::sendFloor)
                 onConnectionChanged(true, "Connected to ${device.name}.")
             } catch (failure: Throwable) {
                 onConnectionChanged(false, failure.message ?: "Could not connect to the TV.")
@@ -107,6 +109,7 @@ class TvDisplayDiscoveryController(
     }
 
     fun sendFloor(floor: PublicTradingFloorView) {
+        latestFloor = floor
         val failed = synchronized(sendLock) {
             val activeWriter = writer ?: return
             runCatching {
