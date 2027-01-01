@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import sharemarketking.game.GameEngine
+import sharemarketking.game.GamePhase
 import sharemarketking.game.GameState
 import sharemarketking.game.MarketCardDecks
 import sharemarketking.game.PlayerId
@@ -204,6 +205,12 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                         },
                         onLeave = { disposeCoordinator(); mode = "choose" }
                     )
+                    hostState?.let { state ->
+                        HostSettlementControls(state) { transition ->
+                            runCatching { coordinator?.applyHostTransition(transition) }
+                                .onFailure { error = it.message }
+                        }
+                    }
                 }
             }
             "join" -> {
@@ -273,5 +280,59 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
             disposeCoordinator()
             onBack()
         }) { Text("Back") }
+    }
+}
+
+
+@Composable
+private fun HostSettlementControls(
+    state: GameState,
+    onTransition: ((GameState) -> GameState) -> Unit
+) {
+    if (state.phase != GamePhase.SETTLEMENT) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("HOST SETTLEMENT CONTROLS")
+            when {
+                state.settlementCardReview == null -> Button(
+                    onClick = { onTransition(GameEngine::beginSettlementCardReview) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Reveal cards and begin company reviews") }
+                !state.settlementCardReview!!.completedCompanies.containsAll(sharemarketking.game.Company.entries) ->
+                    Text("Waiting for each company Director / Chairman to submit their review from their own phone.")
+                !state.reviewedSharePriceMovementsApplied -> Button(
+                    onClick = { onTransition(GameEngine::applyReviewedSharePriceMovements) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Apply reviewed share-price movements") }
+                !state.currencyCardsResolved -> Button(
+                    onClick = { onTransition(GameEngine::applyDealtCurrencyCards) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Resolve currency cards") }
+                !state.specialSettlementEffectsResolved -> Button(
+                    onClick = {
+                        onTransition { current ->
+                            var finished = GameEngine.completeSpecialSettlementEffects(current)
+                            finished = GameEngine.recordMarketHistory(finished)
+                            if (finished.bargainPeriod == finished.configuredBargainPeriods) {
+                                finished = GameEngine.completeGame(finished)
+                            }
+                            finished
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Skip unused Share Suspended cards and finish settlement") }
+                state.bargainPeriod < state.configuredBargainPeriods -> Button(
+                    onClick = {
+                        onTransition { current ->
+                            GameEngine.beginNextMixedBargainPeriod(
+                                current, GameEngine.mixedCardsAvailableForNextPeriod(current).shuffled()
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Start Bargain Period ${state.bargainPeriod + 1}") }
+                else -> Text("The game is complete.")
+            }
+        }
     }
 }
