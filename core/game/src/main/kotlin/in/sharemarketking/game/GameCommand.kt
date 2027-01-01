@@ -4,22 +4,31 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 sealed interface GameCommand {
+    @Serializable
     data class Buy(val company: Company, val quantity: Int) : GameCommand
+    @Serializable
     data class Sell(val company: Company, val quantity: Int) : GameCommand
+    @Serializable
     data object PlayLoanStockMatured : GameCommand
+    @Serializable
     data class PlayRightsIssue(val company: Company, val quantity: Int) : GameCommand
     /** null declines; a positive quantity accepts and buys that many entitled shares. */
+    @Serializable
     data class ResolveRightsIssue(val quantity: Int?) : GameCommand
 
+    @Serializable
     data class RedeemDebenture(val company: Company) : GameCommand
     /** Director proposes a removal from their own revealed hand; Chairman may override with any card. */
+    @Serializable
     data class ResolveCompanyCardReview(
         val company: Company,
         val directorRemovalCardId: String?,
         val chairmanRemovalCardId: String?
     ) : GameCommand
     /** Played after all three rounds; does not consume a trading transaction. */
+    @Serializable
     data class PlayShareSuspended(val playerId: PlayerId, val company: Company) : GameCommand
+    @Serializable
     data object Pass : GameCommand
 }
 
