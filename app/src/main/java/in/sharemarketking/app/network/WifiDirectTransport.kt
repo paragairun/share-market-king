@@ -168,8 +168,9 @@ class WifiDirectTransport(
         if (!serverStarted.compareAndSet(false, true)) return
         executor.execute {
             try {
-                val server = ServerSocket(port)
+                val server = ServerSocket()
                 server.reuseAddress = true
+                server.bind(InetSocketAddress(port))
                 serverSocket = server
                 while (!closed.get()) {
                     val accepted = server.accept()
@@ -284,13 +285,19 @@ class WifiDirectTransport(
         if (receiverRegistered.compareAndSet(true, false)) {
             runCatching { appContext.unregisterReceiver(receiver) }
         }
+        runCatching {
+            manager.removeGroup(channel, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() = Unit
+                override fun onFailure(reason: Int) = Unit
+            })
+        }
         executor.shutdownNow()
     }
 
     companion object {
         const val DEFAULT_PORT = 39_417
         private const val MAX_FRAME_BYTES = 1_048_576
-        private const val MAX_REMOTE_PLAYERS = 10
+        private const val MAX_REMOTE_PLAYERS = 9
         private const val CONNECT_TIMEOUT_MS = 10_000
 
         fun requiredRuntimePermissions(sdkInt: Int = Build.VERSION.SDK_INT): Array<String> =
