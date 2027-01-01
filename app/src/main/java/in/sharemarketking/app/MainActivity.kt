@@ -77,6 +77,7 @@ import sharemarketking.game.PlayerId
 import sharemarketking.game.PlayerState
 import sharemarketking.game.SpecialCardType
 import sharemarketking.game.TransactionType
+import sharemarketking.app.network.MultiplayerRoomScreen
 
 private val Navy = CardInk
 private val Green = GainGreen
@@ -155,8 +156,10 @@ private fun ShareMarketKingApp() {
                 onResumeGame = {
                     screen = if (game?.phase == GamePhase.BARGAINING) "handover" else "game"
                 },
-                onNewGame = { screen = "setup" }
+                onNewGame = { screen = "setup" },
+                onMultiplayer = { screen = "multiplayer" }
             )
+            "multiplayer" -> MultiplayerRoomScreen(onBack = { screen = "home" })
             "setup" -> SetupScreen(
                 playerCount = playerCount,
                 periodCount = periodCount,
@@ -652,7 +655,8 @@ private fun HandoverScreen(
 private fun HomeScreen(
     hasSavedGame: Boolean,
     onResumeGame: () -> Unit,
-    onNewGame: () -> Unit
+    onNewGame: () -> Unit,
+    onMultiplayer: () -> Unit
 ) {
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
@@ -688,6 +692,8 @@ private fun HomeScreen(
                 Spacer(Modifier.height(12.dp))
             }
             GameButton("NEW PASS & PLAY GAME", onClick = onNewGame)
+            Spacer(Modifier.height(10.dp))
+            GameButton("LOCAL MULTIPLAYER", containerColor = Color(0xFFFFD36A), onClick = onMultiplayer)
             Spacer(Modifier.height(16.dp))
             Text("Build your portfolio. Outsmart the market.", color = Color(0xFFB7C7D9))
         }

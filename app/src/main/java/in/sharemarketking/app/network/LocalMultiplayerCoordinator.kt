@@ -128,6 +128,10 @@ class LocalMultiplayerCoordinator private constructor(
         return commandId
     }
 
+    /** Public-only snapshot for the TV presentation controller. */
+    fun currentPublicTradingFloor(): sharemarketking.network.PublicTradingFloorView? =
+        hostSession?.publicTradingFloor()
+
     /** Host-local player actions enter the same authoritative session as remote commands. */
     fun submitHostCommand(command: GameCommand): SessionReply {
         val session = hostSession ?: error("This device is not hosting a room.")
