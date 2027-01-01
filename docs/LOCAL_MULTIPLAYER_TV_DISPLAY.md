@@ -67,7 +67,7 @@ The Android app now has a transport adapter that:
 - Exposes per-connection send, broadcast, connection-count and disconnect callbacks.
 - Declares the Wi-Fi Direct, network and runtime permission requirements in the Android manifest.
 
-The adapter is a transport layer only: it does not apply game commands or serialize private game state. It is not yet connected to the player UI, and its raw socket is not yet authorized by the application-level room/session handshake. Those are required before real player commands can be accepted and are part of the next integration stage.
+The adapter is a transport layer only: it does not apply game commands or serialize private game state. It is not yet connected to the player UI. Application-level room authentication, heartbeat, reconnect/resume and authorization are not implemented yet; the raw socket must not be used to accept game commands until those controls are added. These are part of the next integration stage.
 3. **Player experience integration:** host room, QR/room code join, private player screens, command submission and state refresh, reconnect timeout and auto-Pass behaviour.
 4. **TV presentation:** dedicated landscape spectator UI, display discovery, projection lifecycle, capability checks and reconnect without game interruption.
 5. **Alternate LAN transport and compatibility validation:** same protocol over a common access point; test Wi-Fi Direct plus TV projection across representative Android devices and receivers.
