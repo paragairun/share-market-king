@@ -20,18 +20,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import sharemarketking.app.Gold
 import sharemarketking.game.GameEngine
 import sharemarketking.game.GamePhase
 import sharemarketking.game.GameState
@@ -98,6 +103,17 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
         onDispose { disposeCoordinator() }
     }
 
+    val multiplayerFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedLabelColor = Gold,
+        unfocusedLabelColor = Color.LightGray,
+        cursorColor = Gold,
+        focusedBorderColor = Gold,
+        unfocusedBorderColor = Color.LightGray
+    )
+
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -119,12 +135,14 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                 OutlinedTextField(
                     value = playerCount,
                     onValueChange = { playerCount = it.filter(Char::isDigit).take(2) },
-                    label = { Text("Total players (2–10)") }
+                    label = { Text("Total players (2–10)") },
+                    colors = multiplayerFieldColors
                 )
                 OutlinedTextField(
                     value = periods,
                     onValueChange = { periods = it.filter(Char::isDigit).take(2) },
-                    label = { Text("Bargain periods (3–15)") }
+                    label = { Text("Bargain periods (3–15)") },
+                    colors = multiplayerFieldColors
                 )
                 val count = (playerCount.toIntOrNull() ?: 2).coerceIn(2, 10)
                 (0 until count).forEach { index ->
@@ -132,7 +150,8 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                         value = names[index],
                         onValueChange = { value -> names = names.toMutableList().also { it[index] = value.take(24) } },
                         label = { Text(if (index == 0) "Host player" else "Player ${index + 1}") },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = multiplayerFieldColors
                     )
                 }
                 Button(onClick = {
@@ -229,7 +248,8 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                     value = invite,
                     onValueChange = { invite = it.trim() },
                     label = { Text("Paste your private invitation") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = multiplayerFieldColors
                 )
                 Button(onClick = {
                     requestPermissions {
@@ -290,6 +310,7 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
             disposeCoordinator()
             onBack()
         }) { Text("Back") }
+    }
     }
 }
 
