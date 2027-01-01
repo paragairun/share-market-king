@@ -13,6 +13,7 @@ import android.net.wifi.p2p.WifiP2pDeviceList
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
+import android.os.Handler
 import android.os.Looper
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -54,6 +55,8 @@ class WifiDirectTransport(
         ?: throw IllegalStateException("Wi-Fi Direct is not supported on this device.")
     private val channel = manager.initialize(appContext, Looper.getMainLooper(), null)
         ?: throw IllegalStateException("Android could not initialize Wi-Fi Direct.")
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val hostGroupRequestInFlight = AtomicBoolean(false)
     private val executor: ExecutorService = Executors.newCachedThreadPool()
     private val closed = AtomicBoolean(false)
     private val serverStarted = AtomicBoolean(false)
@@ -138,10 +141,74 @@ class WifiDirectTransport(
         manager.requestPeers(channel, peerListListener)
     }
 
-    /** Creates a Wi-Fi Direct group on this device; it becomes the session host. */
+    /**
+     * Creates a Wi-Fi Direct group on this device; it becomes the session host.
+     * Android can return BUSY when a previous group is still being torn down. Check
+     * for and remove that stale group first, then make a small number of delayed retries.
+     */
     fun createHostGroup() {
         ensureOpenAndPermitted()
-        manager.createGroup(channel, actionListener("Create host group"))
+        if (!hostGroupRequestInFlight.compareAndSet(false, true)) return
+        prepareAndCreateHostGroup(attempt = 0)
+    }
+
+    private fun prepareAndCreateHostGroup(attempt: Int) {
+        if (closed.get()) {
+            hostGroupRequestInFlight.set(false)
+            return
+        }
+        manager.requestGroupInfo(channel) { existingGroup ->
+            if (closed.get()) {
+                hostGroupRequestInFlight.set(false)
+                return@requestGroupInfo
+            }
+            if (existingGroup != null) {
+                manager.removeGroup(channel, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() {
+                        createHostGroupAttempt(attempt)
+                    }
+
+                    override fun onFailure(reason: Int) {
+                        retryOrFailHostGroup(attempt, reason)
+                    }
+                })
+            } else {
+                createHostGroupAttempt(attempt)
+            }
+        }
+    }
+
+    private fun createHostGroupAttempt(attempt: Int) {
+        if (closed.get()) {
+            hostGroupRequestInFlight.set(false)
+            return
+        }
+        manager.createGroup(channel, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() {
+                hostGroupRequestInFlight.set(false)
+            }
+
+            override fun onFailure(reason: Int) {
+                retryOrFailHostGroup(attempt, reason)
+            }
+        })
+    }
+
+    private fun retryOrFailHostGroup(attempt: Int, reason: Int) {
+        if (reason == WifiP2pManager.BUSY && attempt < MAX_HOST_GROUP_RETRIES && !closed.get()) {
+            mainHandler.postDelayed(
+                { prepareAndCreateHostGroup(attempt + 1) },
+                HOST_GROUP_RETRY_DELAY_MS * (attempt + 1)
+            )
+        } else {
+            hostGroupRequestInFlight.set(false)
+            val detail = if (reason == WifiP2pManager.BUSY) {
+                "Android Wi-Fi Direct is still busy. Turn Wi-Fi off and on, then try again."
+            } else {
+                "Wi-Fi Direct rejected the host request (error $reason)."
+            }
+            listener.onError("Create host group failed. $detail")
+        }
     }
 
     /** Requests connection to a discovered peer. The caller must check its device address. */
@@ -302,6 +369,8 @@ class WifiDirectTransport(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
+        hostGroupRequestInFlight.set(false)
+        mainHandler.removeCallbacksAndMessages(null)
         closeAllConnections()
         runCatching { serverSocket?.close() }
         serverSocket = null
@@ -325,6 +394,8 @@ class WifiDirectTransport(
         private const val MAX_FRAME_BYTES = 1_048_576
         private const val MAX_REMOTE_PLAYERS = 9
         private const val CONNECT_TIMEOUT_MS = 10_000
+        private const val MAX_HOST_GROUP_RETRIES = 3
+        private const val HOST_GROUP_RETRY_DELAY_MS = 1_000L
 
         fun requiredRuntimePermissions(sdkInt: Int = Build.VERSION.SDK_INT): Array<String> =
             if (sdkInt >= 33) {
