@@ -22,7 +22,7 @@ enum class Company(
 
     companion object {
         const val MAX_SHARES_PER_PLAYER_PER_COMPANY: Int = 200
-        const val PLAYER_STARTING_CASH: Int = 500
+        const val PLAYER_STARTING_CASH: Int = 700
         const val RIGHTS_ISSUE_PRICE: Int = 10
         const val LOAN_STOCK_MATURED_CREDIT: Int = 100
     }
