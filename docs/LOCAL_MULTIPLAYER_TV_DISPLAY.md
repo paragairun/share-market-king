@@ -68,8 +68,9 @@ The Android app now has a transport adapter that:
 - Declares the Wi-Fi Direct, network and runtime permission requirements in the Android manifest.
 
 The adapter is a transport layer only: it does not apply game commands or serialize private game state. It is not yet connected to the player UI. Application-level room authentication, heartbeat, reconnect/resume and authorization are not implemented yet; the raw socket must not be used to accept game commands until those controls are added. These are part of the next integration stage.
-3. **Player experience integration:** host room, QR/room code join, private player screens, command submission and state refresh, reconnect timeout and auto-Pass behaviour.
-4. **TV presentation:** dedicated landscape spectator UI, display discovery, projection lifecycle, capability checks and reconnect without game interruption.
-5. **Alternate LAN transport and compatibility validation:** same protocol over a common access point; test Wi-Fi Direct plus TV projection across representative Android devices and receivers.
+3. **Authenticated session primitives (in progress):** per-player 256-bit invitation secrets, host-issued one-time HMAC-SHA256 challenges, replay/expiry checks, and a 60-second reconnect-window tracker. These transport-neutral primitives are covered by unit tests. They are not yet wired into the Android socket callbacks or the game host coordinator; raw sockets must still not submit commands.
+4. **Player experience integration:** host room, QR/room code join, private player screens, command submission and state refresh, reconnect timeout and auto-Pass behaviour.
+5. **TV presentation:** dedicated landscape spectator UI, display discovery, projection lifecycle, capability checks and reconnect without game interruption.
+6. **Alternate LAN transport and compatibility validation:** same protocol over a common access point; test Wi-Fi Direct plus TV projection across representative Android devices and receivers.
 
 Each stage must preserve the approved `docs/GAME_SPEC.md` rules and existing offline Pass & Play mode.
