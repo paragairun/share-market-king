@@ -98,8 +98,9 @@ fun RemotePlayerScreen(
                         Text("Play Loan Stock Matured")
                     }
                 }
-                if (view.pendingRightsIssue?.isOfferPending(view.viewerId) == true) {
-                    Text("Rights Issue offer: ${view.pendingRightsIssue.company.displayName}")
+                val pendingRightsIssue = view.pendingRightsIssue
+                if (pendingRightsIssue?.isOfferPending(view.viewerId) == true) {
+                    Text("Rights Issue offer: ${pendingRightsIssue.company.displayName}")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onCommand(GameCommand.ResolveRightsIssue(null)) }) { Text("Decline") }
                         OutlinedButton(onClick = { onCommand(GameCommand.ResolveRightsIssue(1)) }) { Text("Accept 1") }
