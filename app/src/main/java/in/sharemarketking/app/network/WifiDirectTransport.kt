@@ -24,6 +24,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -42,9 +43,9 @@ class WifiDirectTransport(
     interface Listener {
         fun onPeersAvailable(peers: List<WifiP2pDevice>)
         fun onGroupFormed(isGroupOwner: Boolean, ownerAddress: String)
-        fun onConnected(isHost: Boolean)
-        fun onMessage(payload: ByteArray)
-        fun onDisconnected()
+        fun onConnected(connectionId: String, isHost: Boolean)
+        fun onMessage(connectionId: String, payload: ByteArray)
+        fun onDisconnected(connectionId: String)
         fun onError(message: String)
     }
 
@@ -56,8 +57,9 @@ class WifiDirectTransport(
     private val serverStarted = AtomicBoolean(false)
     private val receiverRegistered = AtomicBoolean(false)
     @Volatile private var serverSocket: ServerSocket? = null
-    @Volatile private var socket: Socket? = null
-    private val outputLock = Any()
+    private val connections = ConcurrentHashMap<String, Socket>()
+    private val outputStreams = ConcurrentHashMap<String, DataOutputStream>()
+    private val outputLocks = ConcurrentHashMap<String, Any>()
 
     private val peerListListener = WifiP2pManager.PeerListListener { devices: WifiP2pDeviceList ->
         listener.onPeersAvailable(devices.deviceList.toList())
@@ -94,8 +96,7 @@ class WifiDirectTransport(
                     if (networkInfo?.isConnected == true && hasRequiredPermissions()) {
                         manager.requestConnectionInfo(channel, connectionInfoListener)
                     } else if (networkInfo?.isConnected == false) {
-                        closeSocket()
-                        listener.onDisconnected()
+                        closeAllConnections()
                     }
                 }
             }
@@ -143,17 +144,25 @@ class WifiDirectTransport(
         manager.connect(channel, config, actionListener("Join peer"))
     }
 
-    /** Sends one application payload using a 4-byte big-endian length prefix. */
-    fun send(payload: ByteArray) {
+    /** Sends a payload to one connected peer using a 4-byte big-endian length prefix. */
+    fun send(connectionId: String, payload: ByteArray) {
         require(payload.size in 1..MAX_FRAME_BYTES) { "Payload size is outside the supported frame limit." }
-        val activeSocket = socket ?: throw IllegalStateException("No player connection is established.")
-        synchronized(outputLock) {
-            val output = DataOutputStream(BufferedOutputStream(activeSocket.getOutputStream()))
+        val output = outputStreams[connectionId]
+            ?: throw IllegalStateException("The requested player connection is not active.")
+        val lock = outputLocks.getValue(connectionId)
+        synchronized(lock) {
             output.writeInt(payload.size)
             output.write(payload)
             output.flush()
         }
     }
+
+    /** Sends the same public/session payload to every connected peer. */
+    fun broadcast(payload: ByteArray) {
+        connections.keys.toList().forEach { connectionId -> send(connectionId, payload) }
+    }
+
+    fun connectedPeerCount(): Int = connections.size
 
     private fun startServer() {
         if (!serverStarted.compareAndSet(false, true)) return
@@ -162,12 +171,18 @@ class WifiDirectTransport(
                 val server = ServerSocket(port)
                 server.reuseAddress = true
                 serverSocket = server
-                val accepted = server.accept()
-                if (closed.get()) {
-                    accepted.close()
-                    return@execute
+                while (!closed.get()) {
+                    val accepted = server.accept()
+                    if (closed.get()) {
+                        accepted.close()
+                        break
+                    }
+                    if (connections.size >= MAX_REMOTE_PLAYERS) {
+                        accepted.close()
+                    } else {
+                        attachSocket(accepted, isHost = true)
+                    }
                 }
-                attachSocket(accepted, isHost = true)
             } catch (error: Exception) {
                 if (!closed.get()) listener.onError("Host connection failed: ${error.message ?: "unknown error"}")
                 serverStarted.set(false)
@@ -192,9 +207,14 @@ class WifiDirectTransport(
     }
 
     private fun attachSocket(connected: Socket, isHost: Boolean) {
-        closeSocket()
-        socket = connected
-        listener.onConnected(isHost)
+        val connectionId = connected.inetAddress.hostAddress + ":" + connected.port
+        if (connections.putIfAbsent(connectionId, connected) != null) {
+            connected.close()
+            return
+        }
+        outputStreams[connectionId] = DataOutputStream(BufferedOutputStream(connected.getOutputStream()))
+        outputLocks[connectionId] = Any()
+        listener.onConnected(connectionId, isHost)
         executor.execute {
             try {
                 val input = DataInputStream(BufferedInputStream(connected.getInputStream()))
@@ -209,25 +229,30 @@ class WifiDirectTransport(
                     }
                     val payload = ByteArray(length)
                     input.readFully(payload)
-                    listener.onMessage(payload)
+                    listener.onMessage(connectionId, payload)
                 }
             } catch (error: Exception) {
                 if (!closed.get()) listener.onError("Player connection lost: ${error.message ?: "unknown error"}")
             } finally {
-                if (socket === connected) {
-                    closeSocket()
-                    if (!closed.get()) listener.onDisconnected()
-                } else {
+                if (connections.remove(connectionId, connected)) {
+                    outputStreams.remove(connectionId)
+                    outputLocks.remove(connectionId)
                     runCatching { connected.close() }
+                    if (!closed.get()) listener.onDisconnected(connectionId)
                 }
             }
         }
     }
 
-    private fun closeSocket() {
-        val current = socket
-        socket = null
-        runCatching { current?.close() }
+    private fun closeAllConnections() {
+        connections.entries.toList().forEach { (connectionId, connected) ->
+            if (connections.remove(connectionId, connected)) {
+                outputStreams.remove(connectionId)
+                outputLocks.remove(connectionId)
+                runCatching { connected.close() }
+                if (!closed.get()) listener.onDisconnected(connectionId)
+            }
+        }
     }
 
     private fun actionListener(operation: String) = object : WifiP2pManager.ActionListener {
@@ -253,7 +278,7 @@ class WifiDirectTransport(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        closeSocket()
+        closeAllConnections()
         runCatching { serverSocket?.close() }
         serverSocket = null
         if (receiverRegistered.compareAndSet(true, false)) {
@@ -265,6 +290,7 @@ class WifiDirectTransport(
     companion object {
         const val DEFAULT_PORT = 39_417
         private const val MAX_FRAME_BYTES = 1_048_576
+        private const val MAX_REMOTE_PLAYERS = 10
         private const val CONNECT_TIMEOUT_MS = 10_000
 
         fun requiredRuntimePermissions(sdkInt: Int = Build.VERSION.SDK_INT): Array<String> =
