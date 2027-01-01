@@ -6,6 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import sharemarketking.game.Company
 import sharemarketking.game.GameCommand
 import sharemarketking.game.GameEngine
 import sharemarketking.game.GameState
