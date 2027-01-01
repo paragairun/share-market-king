@@ -25,10 +25,12 @@ data class RoomCredential(
 
     /** URL-safe invite payload suitable for a QR code or private invite link. */
     fun encodeInvite(): String {
-        val payload = listOf(roomId, playerId, Base64.getUrlEncoder().withoutPadding().encodeToString(secret))
-            .joinToString(".")
-        return Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(payload.toByteArray(StandardCharsets.UTF_8))
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        return listOf(
+            encoder.encodeToString(roomId.toByteArray(StandardCharsets.UTF_8)),
+            encoder.encodeToString(playerId.toByteArray(StandardCharsets.UTF_8)),
+            encoder.encodeToString(secret)
+        ).joinToString(".")
     }
 
     companion object {
@@ -42,10 +44,14 @@ data class RoomCredential(
         fun newRoomId(): String = UUID.randomUUID().toString()
 
         fun decodeInvite(encoded: String): RoomCredential {
-            val payload = String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8)
-            val parts = payload.split(".")
+            val parts = encoded.split(".")
             require(parts.size == 3) { "Invalid room invitation." }
-            return RoomCredential(parts[0], parts[1], Base64.getUrlDecoder().decode(parts[2]))
+            val decoder = Base64.getUrlDecoder()
+            return RoomCredential(
+                String(decoder.decode(parts[0]), StandardCharsets.UTF_8),
+                String(decoder.decode(parts[1]), StandardCharsets.UTF_8),
+                decoder.decode(parts[2])
+            )
         }
     }
 }
