@@ -36,7 +36,7 @@ class TvReceiverActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         nsd = getSystemService(Context.NSD_SERVICE) as NsdManager
-        pin = newPairingPin()
+        pin = "%06d".format(SecureRandom().nextInt(1_000_000))
         buildScreen()
         startReceiver()
     }
@@ -141,9 +141,7 @@ class TvReceiverActivity : Activity() {
         }
         activeSocket = null
         if (!isFinishing) runOnUiThread {
-            pin = newPairingPin()
             statusText.text = "Disconnected. Ready for another phone connection."
-            pinText.text = "PAIRING PIN  $pin"
             pinText.visibility = View.VISIBLE
             marketContent.removeAllViews()
         }
@@ -180,8 +178,6 @@ class TvReceiverActivity : Activity() {
             marketContent.addView(label("Period ${history.bargainPeriod}   $prices", 15, 0xFFFFFFFF.toInt(), false))
         }
     }
-
-    private fun newPairingPin(): String = "%06d".format(SecureRandom().nextInt(1_000_000))
 
     private fun label(value: String, size: Int, color: Int, bold: Boolean) =
         TextView(this).apply {

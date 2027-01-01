@@ -126,7 +126,7 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
     }
 
     fun disposeCoordinator() {
-        tvDiscovery.disconnect()
+        tvDiscovery.disconnect(false)
         coordinator?.close()
         coordinator = null
         connected = false
