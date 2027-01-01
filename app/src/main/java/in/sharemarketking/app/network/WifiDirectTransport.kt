@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Wi-Fi Direct peer discovery and one-to-one TCP transport.
+ * Wi-Fi Direct peer discovery and multi-peer TCP transport.
  *
  * This class owns connectivity only. It does not know about GameState or game rules.
  * The caller must obtain the runtime permissions returned by [requiredRuntimePermissions]
@@ -55,6 +55,7 @@ class WifiDirectTransport(
     private val executor: ExecutorService = Executors.newCachedThreadPool()
     private val closed = AtomicBoolean(false)
     private val serverStarted = AtomicBoolean(false)
+    private val clientConnecting = AtomicBoolean(false)
     private val receiverRegistered = AtomicBoolean(false)
     @Volatile private var serverSocket: ServerSocket? = null
     private val connections = ConcurrentHashMap<String, Socket>()
@@ -79,6 +80,13 @@ class WifiDirectTransport(
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
+                WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> {
+                    val state = intent.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1)
+                    if (state == WifiP2pManager.WIFI_P2P_STATE_DISABLED) {
+                        closeAllConnections()
+                        listener.onError("Wi-Fi Direct is turned off on this device.")
+                    }
+                }
                 WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
                     if (hasRequiredPermissions()) {
                         manager.requestPeers(channel, peerListListener)
@@ -105,6 +113,7 @@ class WifiDirectTransport(
 
     init {
         val filter = IntentFilter().apply {
+            addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
         }
@@ -192,6 +201,7 @@ class WifiDirectTransport(
     }
 
     private fun connectToOwner(ownerAddress: String) {
+        if (!clientConnecting.compareAndSet(false, true)) return
         executor.execute {
             try {
                 val client = Socket()
@@ -202,12 +212,17 @@ class WifiDirectTransport(
                 }
                 attachSocket(client, isHost = false)
             } catch (error: Exception) {
+                clientConnecting.set(false)
                 if (!closed.get()) listener.onError("Could not connect to host: ${error.message ?: "unknown error"}")
             }
         }
     }
 
     private fun attachSocket(connected: Socket, isHost: Boolean) {
+        if (closed.get()) {
+            runCatching { connected.close() }
+            return
+        }
         val connectionId = connected.inetAddress.hostAddress + ":" + connected.port
         if (connections.putIfAbsent(connectionId, connected) != null) {
             connected.close()
@@ -239,6 +254,7 @@ class WifiDirectTransport(
                     outputStreams.remove(connectionId)
                     outputLocks.remove(connectionId)
                     runCatching { connected.close() }
+                    if (!isHost) clientConnecting.set(false)
                     if (!closed.get()) listener.onDisconnected(connectionId)
                 }
             }
