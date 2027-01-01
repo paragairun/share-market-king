@@ -70,7 +70,7 @@ sealed interface LocalRoomMessage {
     data class Error(val code: String, val message: String) : LocalRoomMessage
 
     companion object {
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 2
         private val json = Json {
             classDiscriminator = "type"
             ignoreUnknownKeys = false

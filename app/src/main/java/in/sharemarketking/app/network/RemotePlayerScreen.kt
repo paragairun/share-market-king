@@ -89,7 +89,7 @@ fun RemotePlayerScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("📈 THE TRADING FLOOR", color = FloorInk, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                    Text("All 7 stocks • live prices • your private holdings", color = FloorMuted, fontSize = 10.sp)
+                    Text("All 7 stocks • all player holdings • live prices", color = FloorMuted, fontSize = 10.sp)
                 }
                 Text(if (connected) "● LIVE" else "● RECONNECTING", color = if (connected) FloorGreen else FloorRed, fontSize = 9.sp, fontWeight = FontWeight.Black)
             }
@@ -115,7 +115,14 @@ fun RemotePlayerScreen(
                     Row(Modifier.fillMaxWidth()) {
                         Text("COMPANY", Modifier.weight(1.6f), color = FloorMuted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
                         Text("PRICE", Modifier.weight(1f), color = FloorMuted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("YOUR SHARES", Modifier.weight(1f), color = FloorMuted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                        view.players.forEachIndexed { index, holder ->
+                            Text(
+                                if (holder.id == view.viewerId) "★" else (index + 1).toString(),
+                                Modifier.weight(1f), color = if (holder.id == view.viewerId) FloorGreen else FloorMuted,
+                                fontSize = 8.sp, fontWeight = FontWeight.ExtraBold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
                     }
                     Company.entries.forEachIndexed { index, company ->
                         val market = view.market.getValue(company)
@@ -136,10 +143,22 @@ fun RemotePlayerScreen(
                                     fontSize = 8.sp, fontWeight = FontWeight.Bold
                                 )
                             }
-                            Text((view.ownPortfolio.holdings[company] ?: 0).toString(), Modifier.weight(1f), color = FloorGreen, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            view.players.forEach { holder ->
+                                Text(
+                                    holder.sharesIn(company).toString(), Modifier.weight(1f),
+                                    color = if (holder.id == view.viewerId) FloorGreen else FloorInk,
+                                    fontSize = 11.sp, fontWeight = FontWeight.Black,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
                         }
                     }
-                    Text("Only your own holdings are shown on this device.", color = FloorMuted, fontSize = 8.sp)
+                    Text(
+                        view.players.mapIndexed { index, holder ->
+                            (if (holder.id == view.viewerId) "★ YOU: " else "${index + 1}: ") + holder.displayName
+                        }.joinToString("  •  "),
+                        color = FloorMuted, fontSize = 8.sp
+                    )
                 }
             }
         }
@@ -259,11 +278,34 @@ fun RemotePlayerScreen(
     }
 
     selectedCompany?.let { company ->
+        var companyMenuExpanded by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { selectedCompany = null },
-            title = { Text(company.displayName, color = FloorInk, fontWeight = FontWeight.Black) },
+            title = { Text("BUY / SELL SHARES", color = FloorInk, fontWeight = FontWeight.Black) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box {
+                        OutlinedButton(
+                            onClick = { companyMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("STOCK  •  ${company.displayName}")
+                        }
+                        DropdownMenu(
+                            expanded = companyMenuExpanded,
+                            onDismissRequest = { companyMenuExpanded = false }
+                        ) {
+                            Company.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.displayName) },
+                                    onClick = {
+                                        selectedCompany = option
+                                        companyMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Text("MARKET PRICE  ₹${view.market.getValue(company).price}", color = FloorInk, fontWeight = FontWeight.Bold)
                     Text("YOUR HOLDING  ${view.ownPortfolio.holdings[company] ?: 0} shares", color = FloorMuted)
                     OutlinedTextField(quantity, { quantity = it.filter(Char::isDigit).take(3) }, label = { Text("Quantity") })
