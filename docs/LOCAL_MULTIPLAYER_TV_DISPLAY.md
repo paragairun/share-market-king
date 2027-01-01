@@ -55,6 +55,19 @@ The Android Wi-Fi Direct adapter must request only the permissions required for 
 
 1. **Transport-neutral protocol foundation:** typed serializable commands, host-side actor validation, command idempotency, per-player snapshots and a separate public Trading Floor projection.
 2. **Wi-Fi Direct transport:** peer discovery, host group formation, join flow, authenticated session handshake, framed transport, heartbeat and reconnect.
+
+### Wi-Fi Direct transport implementation
+
+The Android app now has a transport adapter that:
+- Registers for Wi-Fi Direct peer and connection broadcasts with API-appropriate receiver flags.
+- Exposes peer discovery, peer listing, host-group creation and joining a discovered peer.
+- Opens a TCP listener on the group owner and accepts up to nine remote sockets (ten total people including the host).
+- Connects joining devices to the group-owner address.
+- Frames each opaque application payload with a 4-byte big-endian length prefix and rejects frames larger than 1 MiB.
+- Exposes per-connection send, broadcast, connection-count and disconnect callbacks.
+- Declares the Wi-Fi Direct, network and runtime permission requirements in the Android manifest.
+
+The adapter is a transport layer only: it does not apply game commands or serialize private game state. It is not yet connected to the player UI, and its raw socket is not yet authorized by the application-level room/session handshake. Those are required before real player commands can be accepted and are part of the next integration stage.
 3. **Player experience integration:** host room, QR/room code join, private player screens, command submission and state refresh, reconnect timeout and auto-Pass behaviour.
 4. **TV presentation:** dedicated landscape spectator UI, display discovery, projection lifecycle, capability checks and reconnect without game interruption.
 5. **Alternate LAN transport and compatibility validation:** same protocol over a common access point; test Wi-Fi Direct plus TV projection across representative Android devices and receivers.
