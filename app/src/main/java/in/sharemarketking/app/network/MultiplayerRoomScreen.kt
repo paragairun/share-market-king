@@ -3,6 +3,8 @@ package sharemarketking.app.network
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.net.wifi.p2p.WifiP2pDevice
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,6 +54,11 @@ import sharemarketking.game.PlayerState
 @Composable
 fun MultiplayerRoomScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    fun dispatchToMain(action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) action()
+        else mainHandler.post(action)
+    }
     var mode by remember { mutableStateOf("choose") }
     var playerCount by remember { mutableStateOf("2") }
     var periods by remember { mutableStateOf("9") }
@@ -181,17 +188,32 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                             )
                             val hostId = players.first().id
                             val newCoordinator = LocalMultiplayerCoordinator.host(context, object : LocalMultiplayerCoordinator.Listener {
-                                override fun onPeersAvailable(value: List<WifiP2pDevice>) { peers = value }
-                                override fun onConnected() { connected = true; status = "Host room is ready for players." }
-                                override fun onDisconnected() { connected = false; status = "A player disconnected. Reconnect within 60 seconds." }
-                                override fun onHostStateChanged(state: GameState, revision: Long) {
-                                    hostState = state
-                                    playerView = GameEngine.viewForPlayer(state, hostId)
-                                    coordinator?.currentPublicTradingFloor()?.let(tvController::update)
+                                override fun onPeersAvailable(value: List<WifiP2pDevice>) {
+                                    dispatchToMain { peers = value }
                                 }
-                                override fun onError(message: String) { error = message }
+                                override fun onConnected() {
+                                    dispatchToMain { connected = true; status = "Host room is ready for players." }
+                                }
+                                override fun onDisconnected() {
+                                    dispatchToMain { connected = false; status = "A player disconnected. Reconnect within 60 seconds." }
+                                }
+                                override fun onHostStateChanged(state: GameState, revision: Long) {
+                                    dispatchToMain {
+                                        hostState = state
+                                        playerView = GameEngine.viewForPlayer(state, hostId)
+                                        coordinator?.currentPublicTradingFloor()?.let(tvController::update)
+                                    }
+                                }
+                                override fun onError(message: String) {
+                                    dispatchToMain { error = message }
+                                }
                             })
-                            val room = newCoordinator.startHosting(initial, hostId)
+                            val room = try {
+                                newCoordinator.startHosting(initial, hostId)
+                            } catch (failure: Throwable) {
+                                newCoordinator.close()
+                                throw failure
+                            }
                             coordinator = newCoordinator
                             hostState = initial
                             myPlayerId = hostId
@@ -266,18 +288,33 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                             val newCoordinator = LocalMultiplayerCoordinator.join(
                                 context, invite,
                                 object : LocalMultiplayerCoordinator.Listener {
-                                    override fun onPeersAvailable(value: List<WifiP2pDevice>) { peers = value }
-                                    override fun onConnected() { connected = true; status = "Authenticated with host." }
-                                    override fun onDisconnected() { connected = false; status = "Disconnected. Reconnect within 60 seconds." }
-                                    override fun onPlayerView(view: sharemarketking.game.PlayerGameView, revision: Long) {
-                                        playerView = view
-                                        myPlayerId = view.viewerId
+                                    override fun onPeersAvailable(value: List<WifiP2pDevice>) {
+                                        dispatchToMain { peers = value }
                                     }
-                                    override fun onError(message: String) { error = message }
+                                    override fun onConnected() {
+                                        dispatchToMain { connected = true; status = "Authenticated with host." }
+                                    }
+                                    override fun onDisconnected() {
+                                        dispatchToMain { connected = false; status = "Disconnected. Reconnect within 60 seconds." }
+                                    }
+                                    override fun onPlayerView(view: sharemarketking.game.PlayerGameView, revision: Long) {
+                                        dispatchToMain {
+                                            playerView = view
+                                            myPlayerId = view.viewerId
+                                        }
+                                    }
+                                    override fun onError(message: String) {
+                                        dispatchToMain { error = message }
+                                    }
                                 }
                             )
+                            try {
+                                newCoordinator.startJoining()
+                            } catch (failure: Throwable) {
+                                newCoordinator.close()
+                                throw failure
+                            }
                             coordinator = newCoordinator
-                            newCoordinator.startJoining()
                             mode = "joining"
                             status = "Searching for the host phone…"
                         }.onFailure { error = it.message ?: "Invitation is invalid." }
