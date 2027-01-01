@@ -74,6 +74,7 @@ class PrivateInformationCardsTest {
         assertEquals(PlayerId("p2"), viewer.viewerId)
         assertEquals(listOf(PlayerId("p1"), PlayerId("p2"), PlayerId("p3")), viewer.players.map { it.id })
         assertEquals(listOf("Aarav", "Mira", "Dev"), viewer.players.map { it.displayName })
+        assertTrue(viewer.players.all { it.holdings == Company.entries.associateWith { 0 } })
         assertEquals(10, viewer.ownInformationCards.size)
         assertTrue(viewer.ownInformationCards.all { it.ownerId == PlayerId("p2") })
         assertEquals(700, viewer.ownPortfolio.cash)
@@ -94,6 +95,10 @@ class PrivateInformationCardsTest {
         assertEquals(PlayerId("p1"), buyerView.ownTransactionHistory.single().playerId)
         assertTrue(otherView.ownTransactionHistory.isEmpty())
         assertTrue(otherView.ownInformationCards.all { it.ownerId == PlayerId("p2") })
+        assertEquals(2, buyerView.players.first { it.id == PlayerId("p1") }.sharesIn(Company.IDEA))
+        assertEquals(0, otherView.players.first { it.id == PlayerId("p1") }.sharesIn(Company.KOTAK_BANK))
+        assertEquals(0, otherView.players.first { it.id == PlayerId("p2") }.sharesIn(Company.IDEA))
+        assertEquals(700, otherView.ownPortfolio.cash)
     }
 
     @Test
