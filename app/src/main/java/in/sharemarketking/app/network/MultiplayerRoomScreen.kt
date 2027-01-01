@@ -58,6 +58,7 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var tvAvailable by remember { mutableStateOf(false) }
+    var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val tvController = remember(context) { TvTradingFloorController(context) { tvAvailable = it } }
     DisposableEffect(tvController) { onDispose { tvController.close() } }
 
@@ -65,8 +66,14 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         val granted = results.values.all { it }
-        if (!granted) error = "Nearby-device permission is required for Wi-Fi Direct multiplayer."
-        else status = "Permission granted. Continue."
+        if (!granted) {
+            error = "Nearby-device permission is required for Wi-Fi Direct multiplayer."
+            pendingPermissionAction = null
+        } else {
+            status = "Permission granted."
+            pendingPermissionAction?.invoke()
+            pendingPermissionAction = null
+        }
     }
 
     fun requestPermissions(onGranted: () -> Unit) {
@@ -75,7 +82,10 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isEmpty()) onGranted()
-        else permissions.launch(missing.toTypedArray())
+        else {
+            pendingPermissionAction = onGranted
+            permissions.launch(missing.toTypedArray())
+        }
     }
 
     fun disposeCoordinator() {
