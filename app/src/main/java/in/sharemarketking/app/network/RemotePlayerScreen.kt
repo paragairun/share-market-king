@@ -31,19 +31,25 @@ private val FloorRed = Color(0xFFE94B5B)
 private val FloorMuted = Color(0xFF758397)
 
 
-private fun MixedGameCard.displayLabel(): String = when {
-    sharePriceCard != null -> {
-        val movement = sharePriceCard.movement
-        "${sharePriceCard.company.displayName} ${if (movement > 0) "+" else "−"}₹${kotlin.math.abs(movement)}"
+private fun MixedGameCard.displayLabel(): String {
+    val share = sharePriceCard
+    if (share != null) {
+        val movement = share.movement
+        return "${share.company.displayName} ${if (movement > 0) "+" else "−"}₹${kotlin.math.abs(movement)}"
     }
-    currencyCard != null -> "CURRENCY • ${if (currencyCard.percentage > 0) "+" else ""}${currencyCard.percentage}%"
-    specialCardType != null -> when (specialCardType) {
+
+    val currency = currencyCard
+    if (currency != null) {
+        return "CURRENCY • ${if (currency.percentage > 0) "+" else ""}${currency.percentage}%"
+    }
+
+    return when (specialCardType) {
         SpecialCardType.LOAN_STOCK_MATURED -> "LOAN STOCK MATURED"
         SpecialCardType.RIGHTS_ISSUE -> "RIGHTS ISSUE"
         SpecialCardType.DEBENTURE -> "DEBENTURE"
         SpecialCardType.SHARE_SUSPENDED -> "SHARE SUSPENDED"
+        null -> "UNKNOWN CARD"
     }
-    else -> "UNKNOWN CARD"
 }
 
 private fun companyLogo(company: Company): Int = when (company) {
