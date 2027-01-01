@@ -19,6 +19,7 @@ import sharemarketking.app.R
 import sharemarketking.game.Company
 import sharemarketking.game.GameCommand
 import sharemarketking.game.GamePhase
+import sharemarketking.game.MixedGameCard
 import sharemarketking.game.PlayerGameView
 import sharemarketking.game.SpecialCardType
 
@@ -28,6 +29,22 @@ private val FloorInk = Color(0xFF25234A)
 private val FloorGreen = Color(0xFF159B70)
 private val FloorRed = Color(0xFFE94B5B)
 private val FloorMuted = Color(0xFF758397)
+
+
+private fun MixedGameCard.displayLabel(): String = when {
+    sharePriceCard != null -> {
+        val movement = sharePriceCard.movement
+        "${sharePriceCard.company.displayName} ${if (movement > 0) "+" else "−"}₹${kotlin.math.abs(movement)}"
+    }
+    currencyCard != null -> "CURRENCY • ${if (currencyCard.percentage > 0) "+" else ""}${currencyCard.percentage}%"
+    specialCardType != null -> when (specialCardType) {
+        SpecialCardType.LOAN_STOCK_MATURED -> "LOAN STOCK MATURED"
+        SpecialCardType.RIGHTS_ISSUE -> "RIGHTS ISSUE"
+        SpecialCardType.DEBENTURE -> "DEBENTURE"
+        SpecialCardType.SHARE_SUSPENDED -> "SHARE SUSPENDED"
+    }
+    else -> "UNKNOWN CARD"
+}
 
 private fun companyLogo(company: Company): Int = when (company) {
     Company.IDEA -> R.drawable.company_idea
@@ -217,7 +234,7 @@ fun RemotePlayerScreen(
             view.ownDealtCards.forEachIndexed { index, card ->
                 Row(Modifier.fillMaxWidth().background(Color(0xFFF5F7FB), RoundedCornerShape(8.dp)).padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("CARD ${index + 1}", color = FloorMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text(card.toString(), color = FloorInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(card.displayLabel(), color = FloorInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
