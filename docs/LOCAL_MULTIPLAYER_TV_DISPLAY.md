@@ -16,7 +16,7 @@
 
 `core/game` remains the only implementation of game rules. `core/network` owns transport-neutral session messages and the in-memory authoritative host-session boundary. Android transports must deliver typed envelopes to this boundary; they must not implement trading rules.
 
-A client command carries a stable `commandId`, `actorId` and typed `GameCommand`. The host validates the actor against the active turn or the relevant settlement role, applies the command once, advances a monotonically increasing revision, and returns a player-scoped `PlayerGameView`. A repeated identical command ID returns its original response. Reusing an ID for a different payload is rejected.
+A client command carries a stable `commandId` and typed `GameCommand`; it does not carry an actor ID. The host derives the actor exclusively from the authenticated socket binding, validates the active turn or relevant settlement role, applies the command once, advances a monotonically increasing revision, and returns a player-scoped `PlayerGameView`. A repeated identical command ID returns its original response. Reusing an ID for a different payload is rejected.
 
 The full `GameState` is host-internal and must never be a client or TV payload.
 
