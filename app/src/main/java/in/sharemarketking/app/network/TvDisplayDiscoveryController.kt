@@ -12,6 +12,7 @@ import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 data class TvDisplayDevice(
     val name: String,
@@ -30,8 +31,9 @@ class TvDisplayDiscoveryController(
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var socket: Socket? = null
     private var writer: BufferedWriter? = null
-    private var latestFloor: PublicTradingFloorView? = null
+    @Volatile private var latestFloor: PublicTradingFloorView? = null
     private val sendLock = Any()
+    private val sendExecutor = Executors.newSingleThreadExecutor()
 
     fun discover() {
         stopDiscovery()
@@ -110,17 +112,21 @@ class TvDisplayDiscoveryController(
 
     fun sendFloor(floor: PublicTradingFloorView) {
         latestFloor = floor
-        val failed = synchronized(sendLock) {
-            val activeWriter = writer ?: return
-            runCatching {
-                activeWriter.write(TvDisplayMessage.encode(TvDisplayMessage.PublicFloor(floor)))
-                activeWriter.newLine()
-                activeWriter.flush()
-            }.isFailure
-        }
-        if (failed) {
-            disconnect(false)
-            onConnectionChanged(false, "TV connection lost. Reconnect from Connect TV.")
+        runCatching {
+            sendExecutor.execute {
+                val failed = synchronized(sendLock) {
+                    val activeWriter = writer ?: return@execute
+                    runCatching {
+                        activeWriter.write(TvDisplayMessage.encode(TvDisplayMessage.PublicFloor(floor)))
+                        activeWriter.newLine()
+                        activeWriter.flush()
+                    }.isFailure
+                }
+                if (failed) {
+                    disconnect(false)
+                    onConnectionChanged(false, "TV connection lost. Reconnect from Connect TV.")
+                }
+            }
         }
     }
 
@@ -144,6 +150,7 @@ class TvDisplayDiscoveryController(
     override fun close() {
         stopDiscovery()
         disconnect(false)
+        sendExecutor.shutdownNow()
     }
 
     companion object {
