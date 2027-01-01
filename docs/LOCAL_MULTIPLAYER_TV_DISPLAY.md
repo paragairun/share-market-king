@@ -19,7 +19,9 @@
 - The host's settlement screen coordinates review, reviewed price movements, currency cards, optional Share Suspended completion and the next period.
 - Disconnect expiry and auto-Pass are run by the host coordinator. The reconnect window remains 60 seconds.
 - Repeated authenticated snapshot messages do not start duplicate heartbeat schedulers.
-- The Android TV renderer is a separate `Presentation` that accepts only the public DTO. It discovers displays exposed by `DisplayManager.DISPLAY_CATEGORY_PRESENTATION`. Losing the display does not stop the game.
+- A standalone Android TV companion app advertises itself over Android Network Service Discovery (DNS-SD) on the same Wi-Fi network. The host phone discovers the receiver, selects it and pairs using the six-digit PIN displayed on the TV.
+- The host-to-TV TCP stream uses a dedicated versioned protocol whose only game payload is `PublicTradingFloorView`. The TV receiver renders company prices, movements, public holdings and market history. It never receives `GameState`, `PlayerGameView`, cash, private cards or personal transaction history.
+- The earlier Android `Presentation` renderer remains available for external displays exposed by `DisplayManager.DISPLAY_CATEGORY_PRESENTATION`.
 
 ## Security boundaries
 
@@ -33,8 +35,8 @@
 
 - Wi-Fi Direct requires Android hardware and OS support plus nearby-device permission. The app must report unsupported hardware or denied permission rather than silently falling back.
 - Android Presentation projection is available only when the Android OS exposes a presentation display. This can cover compatible wireless-display receivers, but it is not a universal TV protocol.
-- **Google Cast SDK receiver support is not included in this implementation.** Cast requires a Cast sender/receiver integration and a registered Cast application ID; it must not be claimed as supported merely because a display is discoverable.
-- **A separate Wi-Fi/LAN transport is not included yet.** The current multiplayer transport is Wi-Fi Direct only.
+- Google Cast is not used. The companion receiver uses local Wi-Fi DNS-SD discovery and a direct TCP connection; both devices must be on the same reachable LAN.
+- The TV companion app must be installed and open on the Android TV before the host phone can discover it.
 - Invitation sharing currently uses copyable invitation text; QR generation/scanning is not included.
 - Android OS/device combinations may not permit Wi-Fi Direct and external TV projection concurrently. The TV controller reports presentation-display availability but does not guarantee simultaneous radio operation on every device.
 - The UI and protocol require physical-device testing across Android versions before release. CI packaging is not a substitute for phone-to-phone, reconnect and TV testing.
@@ -47,7 +49,8 @@ A multiplayer release is not complete until:
 3. Every approved game action and settlement decision is exercised over the host-authoritative protocol.
 4. Disconnect/reconnect and the exact 60-second auto-Pass boundary are verified on devices.
 5. Existing offline Pass & Play regression tests pass.
-6. The public TV display is verified on supported presentation receivers and disconnecting it never pauses the game.
-7. Wi-Fi Direct and any later LAN/Cast transports are tested separately on representative devices.
+6. The TV companion APK installs and launches on Android TV, is discovered by the host over Wi-Fi, accepts the displayed pairing PIN and renders public market updates.
+7. The TV connection is lost/re-established cleanly and disconnecting it never pauses the game.
+8. Wi-Fi Direct multiplayer and the TV LAN connection are tested together on representative devices.
 
 Do not describe unsupported Cast or LAN functionality as implemented.

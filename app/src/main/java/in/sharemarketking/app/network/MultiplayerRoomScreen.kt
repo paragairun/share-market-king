@@ -75,9 +75,29 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var tvAvailable by remember { mutableStateOf(false) }
+    var tvDevices by remember { mutableStateOf<List<TvDisplayDevice>>(emptyList()) }
+    var selectedTv by remember { mutableStateOf<TvDisplayDevice?>(null) }
+    var tvPin by remember { mutableStateOf("") }
+    var tvDiscoveryOpen by remember { mutableStateOf(false) }
+    var tvConnected by remember { mutableStateOf(false) }
+    var tvConnectionStatus by remember { mutableStateOf("TV not connected.") }
     var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val tvController = remember(context) { TvTradingFloorController(context) { tvAvailable = it } }
     DisposableEffect(tvController) { onDispose { tvController.close() } }
+    val tvDiscovery = remember(context) {
+        TvDisplayDiscoveryController(
+            context,
+            onDevicesChanged = { value -> dispatchToMain { tvDevices = value } },
+            onConnectionChanged = { active, message ->
+                dispatchToMain {
+                    tvConnected = active
+                    tvConnectionStatus = message
+                    if (active) tvDiscoveryOpen = false
+                }
+            }
+        )
+    }
+    DisposableEffect(tvDiscovery) { onDispose { tvDiscovery.close() } }
 
     val permissions = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -106,6 +126,7 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
     }
 
     fun disposeCoordinator() {
+        tvDiscovery.disconnect(false)
         coordinator?.close()
         coordinator = null
         connected = false
@@ -201,7 +222,10 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                                     dispatchToMain {
                                         hostState = state
                                         playerView = GameEngine.viewForPlayer(state, hostId)
-                                        coordinator?.currentPublicTradingFloor()?.let(tvController::update)
+                                        coordinator?.currentPublicTradingFloor()?.let { floor ->
+                                            tvController.update(floor)
+                                            tvDiscovery.sendFloor(floor)
+                                        }
                                     }
                                 }
                                 override fun onError(message: String) {
@@ -218,7 +242,10 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
                             hostState = initial
                             myPlayerId = hostId
                             playerView = GameEngine.viewForPlayer(initial, hostId)
-                            coordinator?.currentPublicTradingFloor()?.let(tvController::update)
+                            coordinator?.currentPublicTradingFloor()?.let { floor ->
+                                tvController.update(floor)
+                                tvDiscovery.sendFloor(floor)
+                            }
                             roomInvites = room.invitations
                             mode = "hostRoom"
                             status = "Room created. Share each player's private invitation."
@@ -228,7 +255,73 @@ fun MultiplayerRoomScreen(onBack: () -> Unit) {
             }
             "hostRoom" -> {
                 Text(if (connected) "HOST • PHONE LINK ACTIVE" else "HOST • WAITING FOR PLAYERS")
-                Text(if (tvAvailable) "TV Trading Floor connected" else "No Android presentation display detected. The game can continue without TV.")
+                Card(
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFFFBF3E1)),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("TV TRADING FLOOR", color = Color(0xFF1C2430), fontWeight = FontWeight.Black)
+                        Text(
+                            if (tvConnected) "Connected — public market updates are streaming."
+                            else "Show only the public Trading Floor on an Android TV running the companion app.",
+                            color = Color(0xFF566174), fontSize = 12.sp
+                        )
+                        if (tvConnected) {
+                            OutlinedButton(
+                                onClick = { tvDiscovery.disconnect() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Disconnect TV") }
+                        } else {
+                            Button(
+                                onClick = {
+                                    selectedTv = null
+                                    tvPin = ""
+                                    tvDiscoveryOpen = true
+                                    tvConnectionStatus = "Searching for Share Market King TVs on this Wi-Fi…"
+                                    tvDiscovery.discover()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Connect TV") }
+                        }
+                        if (tvDiscoveryOpen) {
+                            Text("AVAILABLE TVs", color = Color(0xFF1C2430), fontWeight = FontWeight.Bold)
+                            if (tvDevices.isEmpty()) {
+                                Text("Searching… Keep the Share Market King TV app open on your television.", color = Color(0xFF566174), fontSize = 12.sp)
+                            }
+                            tvDevices.forEach { device ->
+                                OutlinedButton(
+                                    onClick = { selectedTv = device },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(device.name) }
+                            }
+                            selectedTv?.let { device ->
+                                Text("Selected: ${device.name}", color = Color(0xFF1C2430), fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = tvPin,
+                                    onValueChange = { tvPin = it.filter(Char::isDigit).take(6) },
+                                    label = { Text("6-digit PIN shown on TV") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color(0xFF1C2430),
+                                        unfocusedTextColor = Color(0xFF1C2430),
+                                        focusedLabelColor = Color(0xFF8B641B),
+                                        unfocusedLabelColor = Color(0xFF566174)
+                                    ),
+                                    singleLine = true
+                                )
+                                Button(
+                                    onClick = { tvDiscovery.connect(device, tvPin) },
+                                    enabled = tvPin.length == 6,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Connect to ${device.name}") }
+                            }
+                            TextButton(onClick = { tvDiscoveryOpen = false }) { Text("Cancel") }
+                        }
+                        Text(tvConnectionStatus, color = Color(0xFF566174), fontSize = 12.sp)
+                    }
+                }
+                Text(if (tvAvailable) "External presentation display available" else "No Android presentation display detected.")
                 status?.let { Text(it) }
                 Text("Share the correct invitation with each player:")
                 roomInvites.forEach { (playerId, code) ->
