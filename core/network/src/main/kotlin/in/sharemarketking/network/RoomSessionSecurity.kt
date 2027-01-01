@@ -136,6 +136,7 @@ class ReconnectWindow(
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS
 ) {
     private val disconnectedAt = linkedMapOf<String, Long>()
+    private val expiredPlayers = mutableSetOf<String>()
 
     init {
         require(timeoutMillis > 0)
@@ -147,11 +148,12 @@ class ReconnectWindow(
         disconnectedAt.putIfAbsent(playerId, nowMillis)
     }
 
-    /** True only when the player resumes within the inclusive timeout window. */
+    /** True only when the player resumes strictly before the timeout expires. */
     @Synchronized
     fun reconnect(playerId: String, nowMillis: Long): Boolean {
+        if (playerId in expiredPlayers) return false
         val since = disconnectedAt[playerId] ?: return true
-        if (nowMillis < since || nowMillis - since > timeoutMillis) return false
+        if (nowMillis < since || nowMillis - since >= timeoutMillis) return false
         disconnectedAt.remove(playerId)
         return true
     }
@@ -162,7 +164,10 @@ class ReconnectWindow(
         val expired = disconnectedAt.filterValues { since ->
             nowMillis >= since && nowMillis - since >= timeoutMillis
         }.keys.toList()
-        expired.forEach(disconnectedAt::remove)
+        expired.forEach {
+            disconnectedAt.remove(it)
+            expiredPlayers.add(it)
+        }
         return expired
     }
 
