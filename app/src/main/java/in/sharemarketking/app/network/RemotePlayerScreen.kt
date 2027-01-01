@@ -3,9 +3,7 @@ package sharemarketking.app.network
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,9 +58,8 @@ fun RemotePlayerScreen(
     val wealth = portfolio + view.ownPortfolio.cash
 
     Column(
-        Modifier.fillMaxSize()
+        Modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color(0xFFFFF4E9), Color(0xFFEAF4FF), Color(0xFFF5EDFF))))
-            .verticalScroll(rememberScrollState())
     ) {
         // The Trading Floor stays first, matching the standard game screen.
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
