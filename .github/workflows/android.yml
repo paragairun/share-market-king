@@ -44,6 +44,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Run local multiplayer protocol tests
+        run: gradle :core:network:test
+
+      - name: Upload local multiplayer protocol test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-multiplayer-test-report
+          path: core/network/build/test-results/test/*.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Assemble Android debug app
         run: gradle :app:assembleDebug
 
