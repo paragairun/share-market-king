@@ -15,6 +15,7 @@ import sharemarketking.network.RoomCredential
 import sharemarketking.network.RoomProof
 import sharemarketking.network.SessionReply
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -51,6 +52,7 @@ class LocalMultiplayerCoordinator private constructor(
     @Volatile private var hostPlayerId: PlayerId? = null
     @Volatile private var clientConnectionId: String? = null
     @Volatile private var authenticated = false
+    private val heartbeatStarted = AtomicBoolean(false)
     @Volatile private var closed = false
 
     data class HostRoom(
@@ -226,18 +228,23 @@ class LocalMultiplayerCoordinator private constructor(
                 }.onFailure { listener.onError("Could not authenticate with the host: ${it.message ?: "unknown error"}") }
             }
             is LocalRoomMessage.Authenticated -> {
+                val firstAuthentication = !authenticated
                 authenticated = true
                 listener.onPlayerView(message.playerView, message.revision)
-                listener.onConnected()
-                scheduler.scheduleAtFixedRate({
-                    if (!closed && authenticated) {
-                        runCatching {
-                            clientConnectionId?.let { id ->
-                                transport?.send(id, LocalRoomMessage.encode(LocalRoomMessage.Heartbeat(System.currentTimeMillis())))
-                            }
-                        }.onFailure { listener.onError("Room heartbeat failed: ${it.message ?: "unknown error"}") }
-                    }
-                }, 10, 10, TimeUnit.SECONDS)
+                if (firstAuthentication) listener.onConnected()
+                // The host uses this envelope for each private snapshot update. Start
+                // exactly one heartbeat task, not one task for every state update.
+                if (heartbeatStarted.compareAndSet(false, true)) {
+                    scheduler.scheduleAtFixedRate({
+                        if (!closed && authenticated) {
+                            runCatching {
+                                clientConnectionId?.let { id ->
+                                    transport?.send(id, LocalRoomMessage.encode(LocalRoomMessage.Heartbeat(System.currentTimeMillis())))
+                                }
+                            }.onFailure { listener.onError("Room heartbeat failed: ${it.message ?: "unknown error"}") }
+                        }
+                    }, 10, 10, TimeUnit.SECONDS)
+                }
             }
             is LocalRoomMessage.Reply -> {
                 listener.onSessionReply(message.value)
