@@ -50,8 +50,10 @@ class WifiDirectTransport(
     }
 
     private val appContext = context.applicationContext
-    private val manager = appContext.getSystemService(Context.WIFI_P2P_SERVICE) as WifiP2pManager
+    private val manager = appContext.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
+        ?: throw IllegalStateException("Wi-Fi Direct is not supported on this device.")
     private val channel = manager.initialize(appContext, Looper.getMainLooper(), null)
+        ?: throw IllegalStateException("Android could not initialize Wi-Fi Direct.")
     private val executor: ExecutorService = Executors.newCachedThreadPool()
     private val closed = AtomicBoolean(false)
     private val serverStarted = AtomicBoolean(false)
@@ -180,6 +182,10 @@ class WifiDirectTransport(
                 val server = ServerSocket()
                 server.reuseAddress = true
                 server.bind(InetSocketAddress(port))
+                if (closed.get()) {
+                    server.close()
+                    return@execute
+                }
                 serverSocket = server
                 while (!closed.get()) {
                     val accepted = server.accept()
@@ -313,6 +319,9 @@ class WifiDirectTransport(
 
     companion object {
         const val DEFAULT_PORT = 39_417
+
+        fun isSupported(context: Context): Boolean =
+            context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT)
         private const val MAX_FRAME_BYTES = 1_048_576
         private const val MAX_REMOTE_PLAYERS = 9
         private const val CONNECT_TIMEOUT_MS = 10_000
