@@ -77,7 +77,7 @@ fun MultiplayerEntryScreen(
 
         when (page) {
             MultiplayerPage.HOME -> {
-                Text("Play together from different phones. Your profile identifies you automatically.", color = Color(0xFFD2DCE8))
+                Text("Your saved profile is ready. Secure account sign-in will identify you across devices when online rooms are enabled.", color = Color(0xFFD2DCE8))
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFFBF3E1)),
                     shape = RoundedCornerShape(16.dp)
@@ -126,7 +126,7 @@ fun MultiplayerEntryScreen(
                 BackendNotice()
             }
             MultiplayerPage.JOIN -> {
-                Text("Enter the four-digit code shown on the host's screen. Your signed-in profile will identify you.", color = Color(0xFFD2DCE8))
+                Text("Enter the four-digit code shown on the host's screen. Your account profile will identify you automatically once secure sign-in is connected.", color = Color(0xFFD2DCE8))
                 OutlinedTextField(
                     value = roomCode,
                     onValueChange = { roomCode = it.filter { ch -> ch in '0'..'9' }.take(4) },
@@ -151,6 +151,7 @@ fun MultiplayerEntryScreen(
                         Text("ROOM CODE", color = Color(0xFF657184), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("----", color = Color(0xFF1C2430), fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp)
                         Text("The host shares this one code with everyone.", color = Color(0xFF657184), fontSize = 12.sp)
+                        Text("Up to $playerLimit players • $bargainPeriods bargain periods", color = Color(0xFF657184), fontSize = 12.sp)
                         Spacer(Modifier.height(4.dp))
                         Text("PLAYERS", color = Color(0xFF657184), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -173,7 +174,7 @@ fun MultiplayerEntryScreen(
                 MultiplayerPage.CREATE, MultiplayerPage.JOIN -> page = MultiplayerPage.HOME
                 MultiplayerPage.LOBBY_PREVIEW -> page = MultiplayerPage.CREATE
             }
-        }) { Text(if (page == MultiplayerPage.HOME) "BACK" else "BACK") }
+        }) { Text("BACK") }
     }
 }
 
