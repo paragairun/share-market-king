@@ -77,7 +77,7 @@ import sharemarketking.game.PlayerId
 import sharemarketking.game.PlayerState
 import sharemarketking.game.SpecialCardType
 import sharemarketking.game.TransactionType
-import sharemarketking.app.network.MultiplayerRoomScreen
+import sharemarketking.app.multiplayer.MultiplayerEntryScreen
 import sharemarketking.app.profile.LocalPlayerProfileRepository
 import sharemarketking.app.profile.PlayerProfileScreen
 
@@ -126,6 +126,7 @@ private fun ShareMarketKingApp() {
     val context = LocalContext.current
     val profileRepository = remember(context) { LocalPlayerProfileRepository(context) }
     var playerProfile by remember(profileRepository) { mutableStateOf(profileRepository.getOrCreate()) }
+    var profileReturnScreen by remember { mutableStateOf("home") }
     var game by remember { mutableStateOf(loadSavedGame(context)) }
     var screen by remember {
         mutableStateOf(
@@ -160,7 +161,7 @@ private fun ShareMarketKingApp() {
                 onSave = { updated ->
                     profileRepository.save(updated)
                     playerProfile = updated
-                    screen = "home"
+                    screen = profileReturnScreen
                 },
                 onBack = { screen = "home" }
             )
@@ -170,10 +171,16 @@ private fun ShareMarketKingApp() {
                     screen = if (game?.phase == GamePhase.BARGAINING) "handover" else "game"
                 },
                 onNewGame = { screen = "setup" },
-                onMultiplayer = { screen = "profile" },
-                onProfile = { screen = "profile" }
+                onMultiplayer = {
+                    if (profileRepository.hasCompletedSetup()) screen = "multiplayer"
+                    else { profileReturnScreen = "multiplayer"; screen = "profile" }
+                },
+                onProfile = { profileReturnScreen = "home"; screen = "profile" }
             )
-            "multiplayer" -> MultiplayerRoomScreen(onBack = { screen = "home" })
+            "multiplayer" -> MultiplayerEntryScreen(
+                profile = playerProfile,
+                onBack = { screen = "home" }
+            )
             "setup" -> SetupScreen(
                 playerCount = playerCount,
                 periodCount = periodCount,
