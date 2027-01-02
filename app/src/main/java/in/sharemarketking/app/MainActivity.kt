@@ -715,7 +715,7 @@ private fun HomeScreen(
             }
             GameButton("NEW PASS & PLAY GAME", onClick = onNewGame)
             Spacer(Modifier.height(10.dp))
-            GameButton("LOCAL MULTIPLAYER", containerColor = Color(0xFFFFD36A), onClick = onMultiplayer)
+            GameButton("MULTIPLAYER", containerColor = Color(0xFFFFD36A), onClick = onMultiplayer)
             Spacer(Modifier.height(10.dp))
             GameButton("PLAYER PROFILE", containerColor = Color.White.copy(alpha = 0.92f), onClick = onProfile)
             Spacer(Modifier.height(16.dp))
