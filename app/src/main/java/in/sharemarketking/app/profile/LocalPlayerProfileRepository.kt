@@ -27,11 +27,14 @@ class LocalPlayerProfileRepository(context: Context) {
         )
     }
 
+    fun hasCompletedSetup(): Boolean = preferences.getBoolean(KEY_PROFILE_SETUP_COMPLETE, false)
+
     fun save(profile: PlayerProfile) {
         preferences.edit()
             .putString(KEY_PLAYER_ID, profile.playerId)
             .putString(KEY_DISPLAY_NAME, profile.displayName.trim().take(MAX_DISPLAY_NAME_LENGTH).ifBlank { "Player" })
             .putString(KEY_AVATAR_ID, profile.avatarId)
+            .putBoolean(KEY_PROFILE_SETUP_COMPLETE, true)
             .apply()
     }
 
@@ -42,5 +45,6 @@ class LocalPlayerProfileRepository(context: Context) {
         private const val KEY_PLAYER_ID = "player_id"
         private const val KEY_DISPLAY_NAME = "display_name"
         private const val KEY_AVATAR_ID = "avatar_id"
+        private const val KEY_PROFILE_SETUP_COMPLETE = "profile_setup_complete"
     }
 }
