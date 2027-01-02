@@ -2,26 +2,6 @@ package sharemarketking.app.multiplayer
 
 import sharemarketking.game.GameCommand
 
-/**
- * Public player identity resolved from the active authenticated session.
- *
- * authUserId must be a verified, stable server-issued account UID. A local
- * device profile UUID must never be used as a substitute. Implementations
- * must derive the UID from the verified auth session, not trust a UID supplied
- * by a screen or caller.
- */
-data class AuthenticatedPlayerIdentity(
-    val authUserId: String,
-    val displayName: String,
-    val avatarId: String,
-    val photoUrl: String? = null
-) {
-    init {
-        require(authUserId.isNotBlank()) { "An authenticated account UID is required." }
-        require(displayName.isNotBlank()) { "A player display name is required." }
-    }
-}
-
 data class MultiplayerRoomSettings(
     val totalPlayers: Int,
     val bargainPeriods: Int
@@ -32,8 +12,12 @@ data class MultiplayerRoomSettings(
     }
 }
 
+/**
+ * Public, room-scoped player information. The backend keeps the mapping to
+ * authenticated account UIDs private and never asks the client to choose a UID.
+ */
 data class RoomPlayer(
-    val authUserId: String,
+    val playerId: String,
     val displayName: String,
     val avatarId: String,
     val photoUrl: String? = null,
@@ -50,19 +34,19 @@ enum class MultiplayerRoomStatus {
 data class MultiplayerRoom(
     val roomId: String,
     val code: RoomCode,
-    val hostAuthUserId: String,
+    val hostPlayerId: String,
     val players: List<RoomPlayer>,
     val settings: MultiplayerRoomSettings,
     val status: MultiplayerRoomStatus
 ) {
     init {
         require(roomId.isNotBlank())
-        require(hostAuthUserId.isNotBlank())
-        require(players.map { it.authUserId }.distinct().size == players.size) {
-            "An authenticated account can occupy only one player slot in a room."
+        require(hostPlayerId.isNotBlank())
+        require(players.map { it.playerId }.distinct().size == players.size) {
+            "A player can occupy only one slot in a room."
         }
-        require(players.any { it.authUserId == hostAuthUserId && it.isHost }) {
-            "The host slot must belong to the authenticated host."
+        require(players.any { it.playerId == hostPlayerId && it.isHost }) {
+            "The host slot must belong to the host player."
         }
     }
 }
@@ -131,8 +115,8 @@ interface MultiplayerRoomRepository {
 interface RoomUpdateListener {
     fun onRoomChanged(room: MultiplayerRoom)
 
-    /** The sender UID is attached by the trusted backend, never by the client. */
-    fun onCommandFromPlayer(playerAuthUserId: String, command: GameCommand)
+    /** Sender is resolved by the trusted backend to a room-scoped player ID. */
+    fun onCommandFromPlayer(playerId: String, command: GameCommand)
 
     fun onRoomFailure(reason: RoomFailure)
 }
