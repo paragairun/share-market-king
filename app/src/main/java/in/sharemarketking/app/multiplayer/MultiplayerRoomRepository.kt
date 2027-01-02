@@ -3,10 +3,12 @@ package sharemarketking.app.multiplayer
 import sharemarketking.game.GameCommand
 
 /**
- * Identity supplied by the authentication layer.
+ * Public player identity resolved from the active authenticated session.
  *
  * authUserId must be a verified, stable server-issued account UID. A local
- * device profile UUID must never be passed here as a substitute.
+ * device profile UUID must never be used as a substitute. Implementations
+ * must derive the UID from the verified auth session, not trust a UID supplied
+ * by a screen or caller.
  */
 data class AuthenticatedPlayerIdentity(
     val authUserId: String,
@@ -76,10 +78,10 @@ enum class RoomFailure {
     ROOM_EXPIRED,
     ROOM_FULL,
     ALREADY_JOINED,
-    ALREADY_IN_ANOTHER_SLOT,
     NOT_AUTHENTICATED,
     NOT_HOST,
     ROOM_NOT_WAITING,
+    RATE_LIMITED,
     NETWORK_UNAVAILABLE,
     UNKNOWN
 }
@@ -87,59 +89,51 @@ enum class RoomFailure {
 /**
  * Backend boundary for code-based multiplayer.
  *
- * Supabase will implement this contract later. The repository is responsible
- * for atomic room-code allocation, membership validation, realtime roster
- * updates and relaying player commands. The room code is never treated as
- * player identity or as sufficient authorization on its own.
+ * Supabase will implement this contract later. Every operation resolves the
+ * current player from the verified authentication session; callers cannot
+ * supply or impersonate another player's UID. The backend handles atomic
+ * room-code allocation, membership validation, realtime roster updates and
+ * command delivery. A room code is never authentication or authorization.
  *
- * Game authority remains with the host: the backend authenticates and routes
- * commands, while the host validates and applies them to the single
- * authoritative GameState. Private PlayerGameView data must only be delivered
- * to its owning authenticated account; public Trading Floor data is separate.
+ * Game authority remains with the host: the backend routes authenticated
+ * commands to the host, which validates and applies them to the single
+ * authoritative GameState. Private PlayerGameView data is delivered only to
+ * its owning authenticated account; public Trading Floor data is separate.
  */
 interface MultiplayerRoomRepository {
-    suspend fun createRoom(
-        host: AuthenticatedPlayerIdentity,
-        settings: MultiplayerRoomSettings
-    ): RoomOperationResult
+    /** Creates a room and registers the signed-in player as its host. */
+    suspend fun createRoom(settings: MultiplayerRoomSettings): RoomOperationResult
 
-    suspend fun joinRoom(
-        code: RoomCode,
-        player: AuthenticatedPlayerIdentity
-    ): RoomOperationResult
+    /** Joins the room as the currently signed-in player. */
+    suspend fun joinRoom(code: RoomCode): RoomOperationResult
 
-    suspend fun getRoom(
-        code: RoomCode,
-        requestingAuthUserId: String
-    ): RoomOperationResult
+    /** Returns room details only if the signed-in player is a member. */
+    suspend fun getRoom(code: RoomCode): RoomOperationResult
 
     fun observeRoom(
         roomId: String,
         listener: RoomUpdateListener
     ): AutoCloseable
 
-    /** Called by a host client when an authenticated player submits a command. */
+    /** Relays the current signed-in player's command to the host. */
     suspend fun relayCommandToHost(
         roomId: String,
-        playerAuthUserId: String,
         command: GameCommand
     ): RoomCommandResult
 
-    /** Host-only transition to the playing state. */
-    suspend fun startGame(
-        roomId: String,
-        hostAuthUserId: String
-    ): RoomOperationResult
+    /** Host-only transition to the playing state, checked against the auth session. */
+    suspend fun startGame(roomId: String): RoomOperationResult
 
-    suspend fun leaveRoom(
-        roomId: String,
-        playerAuthUserId: String
-    ): RoomOperationResult
+    /** Leaves the room as the current signed-in player. */
+    suspend fun leaveRoom(roomId: String): RoomOperationResult
 }
 
 interface RoomUpdateListener {
     fun onRoomChanged(room: MultiplayerRoom)
+
+    /** The sender UID is attached by the trusted backend, never by the client. */
     fun onCommandFromPlayer(playerAuthUserId: String, command: GameCommand)
+
     fun onRoomFailure(reason: RoomFailure)
 }
 
