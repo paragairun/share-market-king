@@ -77,7 +77,9 @@ import sharemarketking.game.PlayerId
 import sharemarketking.game.PlayerState
 import sharemarketking.game.SpecialCardType
 import sharemarketking.game.TransactionType
-import sharemarketking.app.network.MultiplayerRoomScreen
+import sharemarketking.app.multiplayer.MultiplayerEntryScreen
+import sharemarketking.app.profile.LocalPlayerProfileRepository
+import sharemarketking.app.profile.PlayerProfileScreen
 
 private val Navy = CardInk
 private val Green = GainGreen
@@ -122,6 +124,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ShareMarketKingApp() {
     val context = LocalContext.current
+    val profileRepository = remember(context) { LocalPlayerProfileRepository(context) }
+    var playerProfile by remember(profileRepository) { mutableStateOf(profileRepository.getOrCreate()) }
+    var profileReturnScreen by remember { mutableStateOf("home") }
     var game by remember { mutableStateOf(loadSavedGame(context)) }
     var screen by remember {
         mutableStateOf(
@@ -151,15 +156,31 @@ private fun ShareMarketKingApp() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = BoardNavy) {
         when (screen) {
+            "profile" -> PlayerProfileScreen(
+                profile = playerProfile,
+                onSave = { updated ->
+                    profileRepository.save(updated)
+                    playerProfile = updated
+                    screen = profileReturnScreen
+                },
+                onBack = { screen = "home" }
+            )
             "home" -> HomeScreen(
                 hasSavedGame = game != null,
                 onResumeGame = {
                     screen = if (game?.phase == GamePhase.BARGAINING) "handover" else "game"
                 },
                 onNewGame = { screen = "setup" },
-                onMultiplayer = { screen = "multiplayer" }
+                onMultiplayer = {
+                    if (profileRepository.hasCompletedSetup()) screen = "multiplayer"
+                    else { profileReturnScreen = "multiplayer"; screen = "profile" }
+                },
+                onProfile = { profileReturnScreen = "home"; screen = "profile" }
             )
-            "multiplayer" -> MultiplayerRoomScreen(onBack = { screen = "home" })
+            "multiplayer" -> MultiplayerEntryScreen(
+                profile = playerProfile,
+                onBack = { screen = "home" }
+            )
             "setup" -> SetupScreen(
                 playerCount = playerCount,
                 periodCount = periodCount,
@@ -656,7 +677,8 @@ private fun HomeScreen(
     hasSavedGame: Boolean,
     onResumeGame: () -> Unit,
     onNewGame: () -> Unit,
-    onMultiplayer: () -> Unit
+    onMultiplayer: () -> Unit,
+    onProfile: () -> Unit
 ) {
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
@@ -693,7 +715,9 @@ private fun HomeScreen(
             }
             GameButton("NEW PASS & PLAY GAME", onClick = onNewGame)
             Spacer(Modifier.height(10.dp))
-            GameButton("LOCAL MULTIPLAYER", containerColor = Color(0xFFFFD36A), onClick = onMultiplayer)
+            GameButton("MULTIPLAYER", containerColor = Color(0xFFFFD36A), onClick = onMultiplayer)
+            Spacer(Modifier.height(10.dp))
+            GameButton("PLAYER PROFILE", containerColor = Color.White.copy(alpha = 0.92f), onClick = onProfile)
             Spacer(Modifier.height(16.dp))
             Text("Build your portfolio. Outsmart the market.", color = Color(0xFFB7C7D9))
         }
